@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Social</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>
+:root{--bg:#f2f3f7;--card:#fff;--text:#111;--muted:#8a8f98;--accent:#4f6bff;--danger:#e5484d;--r:14px}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:#dfe1e8;color:var(--text);height:100vh;height:100dvh;display:flex;justify-content:center}
+#app{width:100%;max-width:420px;height:100%;background:var(--bg);position:relative;display:flex;flex-direction:column;overflow:hidden}
+.screen{flex:1;overflow-y:auto;padding:24px 16px 96px;display:none}
+.screen.active{display:block}
+.auth{padding-bottom:24px;display:none;flex:1;overflow-y:auto;padding:40px 16px 24px}
+.auth.active{display:block}
+.box{background:var(--card);border-radius:var(--r);padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-bottom:12px}
+h1{font-size:22px;margin-bottom:6px}
+.sub{color:var(--muted);font-size:14px;margin-bottom:18px;line-height:1.4}
+.muted{color:var(--muted);font-size:13px}
+input,textarea{width:100%;padding:14px;border:1px solid #e1e3ea;border-radius:10px;font-size:16px;margin-bottom:12px;background:#fff;font-family:inherit}
+textarea{resize:none;min-height:80px;margin-bottom:8px}
+input:focus,textarea:focus{outline:none;border-color:var(--accent)}
+button{width:100%;padding:14px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-size:16px;font-weight:600;cursor:pointer}
+button:disabled{opacity:.5}
+button.ghost{background:#eef0f6;color:var(--text)}
+button.danger{background:var(--danger)}
+.err{color:var(--danger);font-size:13px;min-height:18px;margin-bottom:8px}
+.row{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.mini{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,#4f6bff,#9b6bff);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
+.big{width:80px;height:80px;border-radius:20px;font-size:32px;margin:0 auto 14px}
+.center{text-align:center}
+.post{white-space:pre-wrap;word-break:break-word;line-height:1.45;font-size:15px}
+.stats{display:flex;gap:10px;margin-top:12px}
+.stat{flex:1;background:var(--bg);border-radius:10px;padding:12px;text-align:center}
+.stat b{display:block;font-size:18px}
+#tabbar{position:absolute;bottom:0;left:0;right:0;background:#fff;display:none;border-top:1px solid #e6e8ee;padding-bottom:env(safe-area-inset-bottom)}
+#tabbar button{flex:1;width:auto;background:none;color:var(--muted);padding:12px 0;font-size:13px;border-radius:0;font-weight:500}
+#tabbar button.on{color:var(--accent)}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Вход по телефону -->
+  <section class="auth active" id="s-phone">
+    <h1>Вход</h1>
+    <p class="sub">Введите номер телефона. Мы отправим SMS с кодом.</p>
+    <div class="box">
+      <input id="phone" type="tel" placeholder="+7 900 000-00-00" autocomplete="tel">
+      <div class="err" id="err-phone"></div>
+      <button id="btn-phone">Получить код</button>
+    </div>
+  </section>
+
+  <!-- Код из SMS -->
+  <section class="auth" id="s-code">
+    <h1>Код подтверждения</h1>
+    <p class="sub" id="code-hint"></p>
+    <div class="box">
+      <input id="code" inputmode="numeric" placeholder="6-значный код" autocomplete="one-time-code">
+      <div class="err" id="err-code"></div>
+      <button id="btn-code">Подтвердить</button>
+      <button class="ghost" id="btn-back" style="margin-top:8px">Изменить номер</button>
+    </div>
+  </section>
+
+  <!-- Первичная настройка: ник и юзернейм -->
+  <section class="auth" id="s-setup">
+    <h1>Создайте профиль</h1>
+    <p class="sub">Ник отображается всем. Юзернейм — уникальный, по нему вас находят.</p>
+    <div class="box">
+      <input id="setup-nick" placeholder="Ник, например Миша" maxlength="30">
+      <input id="setup-user" placeholder="Юзернейм, например misha_dev" maxlength="20" autocapitalize="none">
+      <div class="muted" style="margin:-4px 0 12px">Латиница, цифры и _, от 3 до 20 символов</div>
+      <div class="err" id="err-setup"></div>
+      <button id="btn-setup">Продолжить</button>
+    </div>
+  </section>
+
+  <!-- Лента -->
+  <section class="screen" id="s-feed">
+    <h1>Лента</h1>
+    <div class="box">
+      <textarea id="post-text" placeholder="Что нового?" maxlength="500"></textarea>
+      <button id="btn-post">Опубликовать</button>
+    </div>
+    <div id="feed-list"></div>
+  </section>
+
+  <!-- Профиль -->
+  <section class="screen" id="s-profile">
+    <div class="box center" id="profile-card"></div>
+    <div class="stats" id="profile-stats"></div>
+    <div style="height:12px"></div>
+    <button class="danger" id="btn-logout">Выйти</button>
+  </section>
+
+  <nav id="tabbar">
+    <button data-tab="feed" class="on">Лента</button>
+    <button data-tab="profile">Профиль</button>
+  </nav>
+</div>
+
+<script>
+const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co';
+const SUPABASE_KEY = 'YOUR-ANON-KEY';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let phone = '', user = null, profile = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const setErr = (id, msg) => $(id).textContent = msg || '';
+
+function show(id) {
+  document.querySelectorAll('.auth, .screen').forEach(s => s.classList.toggle('active', s.id === id));
+  $('tabbar').style.display = ['s-feed', 's-profile'].includes(id) ? 'flex' : 'none';
+}
+
+async function afterLogin(u) {
+  user = u;
+  const { data, error } = await sb.from('profiles').select('*').eq('id', u.id).maybeSingle();
+  if (error) return setErr('err-code', error.message);
+  profile = data;
+  if (!profile) { show('s-setup'); $('setup-nick').focus(); }
+  else openMain('feed');
+}
+
+function openMain(tab) {
+  document.querySelectorAll('#tabbar button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  show(tab === 'feed' ? 's-feed' : 's-profile');
+  tab === 'feed' ? loadFeed() : renderProfile();
+}
+
+// ---------- Вход ----------
+$('btn-phone').onclick = async () => {
+  setErr('err-phone', '');
+  const p = $('phone').value.trim().replace(/[\s()-]/g, '');
+  if (!/^\+\d{10,15}$/.test(p)) return setErr('err-phone', 'Введите номер в формате +7...');
+  $('btn-phone').disabled = true;
+  const { error } = await sb.auth.signInWithOtp({ phone: p });
+  $('btn-phone').disabled = false;
+  if (error) return setErr('err-phone', error.message);
+  phone = p;
+  $('code-hint').textContent = 'Код отправлен на ' + p;
+  show('s-code');
+  $('code').focus();
+};
+
+$('btn-back').onclick = () => show('s-phone');
+
+$('btn-code').onclick = async () => {
+  setErr('err-code', '');
+  const token = $('code').value.trim();
+  $('btn-code').disabled = true;
+  const { data, error } = await sb.auth.verifyOtp({ phone, token, type: 'sms' });
+  $('btn-code').disabled = false;
+  if (error || !data.user) return setErr('err-code', 'Неверный или просроченный код');
+  await afterLogin(data.user);
+};
+
+// ---------- Ник и юзернейм ----------
+$('btn-setup').onclick = async () => {
+  setErr('err-setup', '');
+  const nick = $('setup-nick').value.trim();
+  const uname = $('setup-user').value.trim().toLowerCase();
+  if (nick.length < 2 || nick.length > 30) return setErr('err-setup', 'Ник: от 2 до 30 символов');
+  if (!/^[a-z0-9_]{3,20}$/.test(uname)) return setErr('err-setup', 'Юзернейм: 3–20 символов, латиница, цифры и _');
+
+  $('btn-setup').disabled = true;
+  const { data: taken } = await sb.from('profiles').select('id').eq('username', uname).maybeSingle();
+  if (taken) { $('btn-setup').disabled = false; return setErr('err-setup', 'Этот юзернейм уже занят'); }
+
+  const { data, error } = await sb.from('profiles')
+    .insert({ id: user.id, nickname: nick, username: uname }).select().single();
+  $('btn-setup').disabled = false;
+  if (error) return setErr('err-setup', error.code === '23505' ? 'Юзернейм уже занят' : error.message);
+  profile = data;
+  openMain('feed');
+};
+
+// ---------- Лента ----------
+async function loadFeed() {
+  const { data, error } = await sb.from('posts')
+    .select('id, content, created_at, user_id, profiles(nickname, username)')
+    .order('created_at', { ascending: false }).limit(50);
+  if (error) { $('feed-list').innerHTML = `<div class="box">${esc(error.message)}</div>`; return; }
+  $('feed-list').innerHTML = data.length
+    ? data.map(p => `
+      <div class="box">
+        <div class="row">
+          <div class="mini">${esc((p.profiles?.nickname || '?')[0].toUpperCase())}</div>
+          <div>
+            <b>${esc(p.profiles?.nickname)}</b>
+            <div class="muted">@${esc(p.profiles?.username)}</div>
+          </div>
+        </div>
+        <div class="post">${esc(p.content)}</div>
+      </div>`).join('')
+    : '<div class="box muted">Пока нет постов</div>';
+}
+
+$('btn-post').onclick = async () => {
+  const content = $('post-text').value.trim();
+  if (!content) return;
+  $('btn-post').disabled = true;
+  const { error } = await sb.from('posts').insert({ user_id: user.id, content });
+  $('btn-post').disabled = false;
+  if (error) return alert(error.message);
+  $('post-text').value = '';
+  loadFeed();
+};
+
+// ---------- Профиль ----------
+async function renderProfile() {
+  const { count } = await sb.from('posts').select('id', { count: 'exact', head: true }).eq('user_id', user.id);
+  $('profile-card').innerHTML = `
+    <div class="mini big">${esc(profile.nickname[0].toUpperCase())}</div>
+    <h1>${esc(profile.nickname)}</h1>
+    <div class="muted">@${esc(profile.username)}</div>`;
+  $('profile-stats').innerHTML = `
+    <div class="stat"><b>${count ?? 0}</b><span class="muted">постов</span></div>
+    <div class="stat"><b>${new Date(profile.created_at).toLocaleDateString('ru-RU')}</b><span class="muted">в сети с</span></div>`;
+}
+
+$('btn-logout').onclick = async () => {
+  await sb.auth.signOut();
+  location.reload();
+};
+
+document.querySelectorAll('#tabbar button').forEach(b => b.onclick = () => openMain(b.dataset.tab));
+
+// ---------- Старт ----------
+(async () => {
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) await afterLogin(session.user);
+  else show('s-phone');
+})();
+</script>
+</body>
+</html>
