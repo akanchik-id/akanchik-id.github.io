@@ -4881,6 +4881,46 @@ button[onclick*="openRequestsPanel"] span[data-lang="requests_label"]{
 }
 </style>
 
+
+<style id="auth-single-flow-fix">
+/* Одна форма входа: онбординг и ввод номера — один полноэкранный слой.
+   Видимостью управляют классы show-onb / show-phone на #screen-auth:
+   старый .onb-root{display:flex !important} глушил inline display:none,
+   из-за чего онбординг оставался рядом, а форма входа уезжала вправо. */
+#screen-auth{
+  position:fixed !important; inset:0 !important; left:0 !important;
+  width:100vw !important; max-width:none !important;
+  height:100dvh !important; min-height:100dvh !important;
+  z-index:9999 !important; display:flex !important; flex-direction:column !important;
+  overflow:hidden !important; background:var(--bg) !important; padding:0 !important;
+}
+#screen-auth:not(.active){ display:none !important; }
+#screen-auth.show-onb .onb-root{ display:flex !important; flex:1 !important; min-height:0 !important; width:100% !important; }
+#screen-auth.show-onb .auth-form{ display:none !important; }
+#screen-auth.show-phone .onb-root{ display:none !important; }
+#screen-auth.show-phone .auth-form{
+  display:flex !important; flex:1 !important; min-height:0 !important;
+  width:100% !important; max-width:520px !important; margin:0 auto !important;
+  overflow-y:auto !important; justify-content:center !important;
+}
+#screen-auth .auth-form{ width:100% !important; box-sizing:border-box !important; }
+#screen-auth .auth-card{ width:100% !important; }
+#screen-forgot, #screen-verify, #screen-complete-profile{ background:var(--bg) !important; }
+#screen-verify.active, #screen-complete-profile.active{
+  position:fixed !important; inset:0 !important; left:0 !important;
+  width:100vw !important; max-width:none !important; height:100dvh !important;
+  z-index:9999 !important; overflow-y:auto !important;
+}
+@media (min-width:900px){
+  /* Десктоп: онбординг и ввод номера — на весь экран, а не в правую панель 360px. */
+  #screen-auth, #screen-verify.active, #screen-complete-profile.active{ left:0 !important; width:100vw !important; }
+  #screen-auth .onb-root{ max-width:640px !important; margin:0 auto !important; width:100% !important; }
+  #screen-auth .onb-title{ max-width:520px !important; font-size:44px !important; }
+  #screen-auth .onb-desc{ max-width:480px !important; font-size:17px !important; }
+  #screen-auth .onb-bottom{ max-width:520px !important; }
+  #screen-auth.show-phone .auth-form{ max-width:520px !important; padding:32px 24px !important; }
+}
+</style>
 </head>
 <body>
 <div id="splash">
@@ -4926,7 +4966,7 @@ button[onclick*="openRequestsPanel"] span[data-lang="requests_label"]{
                     
                     <div class="verify-new-email-card">
                         <div style="font-size:10px;color:var(--text3);letter-spacing:0.5px;text-transform:uppercase;margin-bottom:6px;">Номер для подтверждения</div>
-                        <div id="verify-email-display" class="verify-new-email">+7 (___) ___-__-__</div>
+                        <div id="verify-email-display" class="verify-new-email">—</div>
                         <div class="verify-new-status-dot"><span class="dot"></span> Ожидает подтверждения</div>
                     </div>
 
@@ -5032,18 +5072,18 @@ button[onclick*="openRequestsPanel"] span[data-lang="requests_label"]{
 <div id="screen-forgot" class="screen" style="padding:0;">
             <div class="auth-form" style="min-height:100vh; min-height:100dvh;">
                 <div class="auth-form-hd">
-                    <button class="auth-form-back" onclick="showAuthMode('login')"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+                    <button class="auth-form-back" onclick="showAuthMode('phone')"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
                     <div>
                         <div class="auth-form-title" data-lang="forgot_title">Другой номер</div>
                         <div class="auth-form-sub" data-lang="forgot_sub">Вход по SMS — пароль не нужен. Введи новый номер.</div>
                     </div>
                 </div>
                 <div class="auth-card">
-                    <div class="field-wrap"><label class="field-label">Номер телефона</label><input type="tel" id="forgot-email" class="field" placeholder="+7 (___) ___-__-__" autocomplete="tel" inputmode="tel"></div>
+                    <div class="field-wrap"><label class="field-label">Номер телефона</label><input type="tel" id="forgot-email" class="field" placeholder="Номер телефона" autocomplete="tel" inputmode="tel"></div>
                     <button class="btn btn-accent" id="btn-forgot-send" onclick="sendForgotPassword()" data-lang="send_reset">Отправить код</button>
                     <div class="auth-timer" id="forgot-timer"></div>
                 </div>
-                <button class="btn btn-ghost" onclick="showAuthMode('login')" data-lang="back_btn">Назад</button>
+                <button class="btn btn-ghost" onclick="showAuthMode('phone')" data-lang="back_btn">Назад</button>
             </div>
         </div>
 
@@ -5222,9 +5262,8 @@ button[onclick*="openRequestsPanel"] span[data-lang="requests_label"]{
                     <div class="onb-dot active"></div><div class="onb-dot"></div><div class="onb-dot"></div>
                 </div>
                 <div class="onb-bottom">
-                    <button class="btn btn-accent" onclick="showAuthMode('login')" data-lang="login_btn">Войти</button>
-                    <button class="btn btn-ghost" onclick="showAuthMode('register')" data-lang="register_btn">Создать аккаунт</button>
-                    <div style="font-size:9px;color:var(--text3);text-align:center;margin-top:6px;" data-lang="terms">Регистрируясь, вы принимаете <a href="agrees.html" target="_blank" style="color:var(--accent);text-decoration:underline;">условия использования</a> и <a href="privacy-policy.html" target="_blank" style="color:var(--accent);text-decoration:underline;">политику конфиденциальности</a></div>
+                    <button class="btn btn-accent" onclick="showAuthMode('phone')" data-lang="start_btn">Начать</button>
+                    <div style="font-size:9px;color:var(--text3);text-align:center;margin-top:6px;" data-lang="terms">Нажимая «Начать», вы принимаете <a href="agrees.html" target="_blank" style="color:var(--accent);text-decoration:underline;">условия использования</a> и <a href="privacy-policy.html" target="_blank" style="color:var(--accent);text-decoration:underline;">политику конфиденциальности</a></div>
                 </div>
             </div>
 
@@ -5233,44 +5272,23 @@ button[onclick*="openRequestsPanel"] span[data-lang="requests_label"]{
                 <div class="auth-form-hd">
                     <button class="auth-form-back" onclick="showAuthMode('onboarding')"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
                     <div>
-                        <div class="auth-form-title" data-lang="login_title">Вход</div>
-                        <div class="auth-form-sub" data-lang="auth_sub">Войдите по номеру телефона</div>
+                        <div class="auth-form-title" data-lang="start_title">Начать</div>
+                        <div class="auth-form-sub" data-lang="auth_sub">Введи номер телефона, пришлём код в SMS</div>
                     </div>
                 </div>
                 <div class="auth-card">
-                    <div class="field-wrap"><label class="field-label">Номер телефона</label><input type="tel" id="user-phone" class="field" placeholder="+7 (___) ___-__-__" autocomplete="tel" inputmode="tel"></div>
+                    <div class="field-wrap"><label class="field-label">Номер телефона</label><input type="tel" id="user-phone" class="field" placeholder="Номер телефона" autocomplete="tel" inputmode="tel"></div>
                     <button class="btn btn-accent" id="btn-login-send" style="margin-bottom:8px;">Отправить код</button>
                     <div id="login-otp-wrap" class="hidden">
                         <div class="field-wrap"><label class="field-label">Код из SMS</label><input type="text" id="user-otp" class="field" placeholder="••••••" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
                         <div class="auth-timer" id="otp-timer" style="font-size:11px;color:var(--text3);margin-bottom:8px;"></div>
-                        <button class="btn btn-accent" id="btn-login" style="margin-bottom:8px;" data-lang="login_btn">Подтвердить и войти</button>
+                        <button class="btn btn-accent" id="btn-login" style="margin-bottom:8px;" data-lang="confirm_btn">Подтвердить код</button>
                         <button class="btn btn-ghost" id="btn-login-resend" style="font-size:12px;">Отправить код повторно</button>
                     </div>
                     <input type="hidden" id="user-email"><input type="hidden" id="user-pass">
                 </div>
             </div>
 
-            <!-- REGISTER FORM — регистрация по номеру телефона + SMS-код (Supabase Auth) -->
-            <div id="auth-register-form" class="auth-form hidden">
-                <div class="auth-form-hd">
-                    <button class="auth-form-back" onclick="showAuthMode('onboarding')"><svg viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
-                    <div>
-                        <div class="auth-form-title" data-lang="register_title">Регистрация</div>
-                        <div class="auth-form-sub" data-lang="auth_sub">Создайте аккаунт по номеру телефона</div>
-                    </div>
-                </div>
-                <div class="auth-card">
-                    <div class="field-wrap"><label class="field-label">Номер телефона</label><input type="tel" id="reg-phone" class="field" placeholder="+7 (___) ___-__-__" autocomplete="tel" inputmode="tel"></div>
-                    <button class="btn btn-accent" id="btn-reg-send" style="margin-bottom:8px;">Отправить код</button>
-                    <div id="reg-otp-wrap" class="hidden">
-                        <div class="field-wrap"><label class="field-label">Код из SMS</label><input type="text" id="reg-otp" class="field" placeholder="••••••" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
-                        <div class="auth-timer" id="reg-otp-timer" style="font-size:11px;color:var(--text3);margin-bottom:8px;"></div>
-                        <button class="btn btn-accent" id="btn-reg" style="margin-bottom:4px;" data-lang="register_btn">Подтвердить и создать аккаунт</button>
-                    </div>
-                    <input type="hidden" id="reg-email"><input type="hidden" id="reg-pass"><input type="hidden" id="reg-pass2">
-                    <div style="font-size:9px;color:var(--text3);text-align:center;margin-top:8px;" data-lang="terms">Регистрируясь, вы принимаете <a href="agrees.html" target="_blank" style="color:var(--accent);text-decoration:underline;">условия использования</a> и <a href="privacy-policy.html" target="_blank" style="color:var(--accent);text-decoration:underline;">политику конфиденциальности</a></div>
-                </div>
-            </div>
         </div>
 
                <!-- ACCOUNT -->
@@ -6188,12 +6206,13 @@ button[onclick*="openRequestsPanel"] span[data-lang="requests_label"]{
   </div>
 </div>
 
-<script src="https://www.gstatic.com/supabasejs/9.23.0/supabase-app-compat.js">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
 // Fix: auto-hide verify screen if user is logged in
 setTimeout(()=>{
   try{
     const verifyScreen=document.getElementById('screen-verify');
-    if(verifyScreen && verifyScreen.classList.contains('active') && currentUser){
+    if(verifyScreen && verifyScreen.classList.contains('active') && typeof currentUser!=='undefined' && currentUser){
       verifyScreen.classList.remove('active');
       if(window.showSection) showSection('feed');
       const nav=document.getElementById('nav-bar');
@@ -6201,7 +6220,6 @@ setTimeout(()=>{
     }
   }catch(e){}
 }, 1500);
-
 </script>
 
 
@@ -6214,12 +6232,20 @@ setTimeout(()=>{
    ============================================================ */
 const SUPABASE_URL = "https://uthnvvatehygljjfacto.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_HYgeNT9gJW2pqRfTjdYdRQ_QF0qeXzK";
-const IMAGEKIT_PUBLIC_KEY = "";
+const IMAGEKIT_PUBLIC_KEY = "public_YOUR_IMAGEKIT_PUBLIC_KEY";
 const IMAGEKIT_URL_ENDPOINT = "https://ik.imagekit.io/YOUR_IMAGEKIT_ID";
 const IMAGEKIT_AUTH_ENDPOINT = ""; // напр. "https://YOUR-PROJECT.supabase.co/functions/v1/imagekit-auth" — если пусто, fallback в Supabase Storage
 const SUPABASE_STORAGE_BUCKET = "media";
 const TS = Date.now();
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:true } });
+let supabaseClient = null;
+try{
+  if(!window.supabase || typeof window.supabase.createClient!=='function') throw new Error('Supabase SDK not loaded. Check the <script src> for @supabase/supabase-js.');
+  if(String(SUPABASE_URL).includes('YOUR-PROJECT') || String(SUPABASE_ANON_KEY).includes('YOUR-')) console.warn('[Under] Вставь реальные SUPABASE_URL и SUPABASE_ANON_KEY (publishable) в конфиг, сейчас стоят плейсхолдеры.');
+  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth:{ persistSession:true, autoRefreshToken:true, detectSessionInUrl:true } });
+}catch(e){
+  console.error('[Under] Supabase client NOT created:', e);
+  supabaseClient = null;
+}
 const supabase = supabaseClient;
 window.supabaseClient = supabaseClient;
 window.SUPABASE_URL = SUPABASE_URL;
@@ -6233,22 +6259,19 @@ function normalizePhone(raw){
   if(!s.startsWith("+")) s = "+"+s;
   return s;
 }
-function isValidPhone(raw){ const p = normalizePhone(raw); return /^\+\d{10,15}$/.test(p); }
+function isValidPhone(raw){ const p = normalizePhone(raw); return /^\+[1-9]\d{6,14}$/.test(p); }
 function formatPhoneInput(v){
-  let d = String(v||"").replace(/\D/g,"");
-  if(d.startsWith("8")) d = "7"+d.slice(1);
-  if(!d.startsWith("7")) d = "7"+d;
-  d = d.slice(0,11);
-  let out = "+7";
-  if(d.length>1) out += " ("+d.slice(1,4);
-  if(d.length>=4) out += ") "+d.slice(4,7);
-  if(d.length>=7) out += "-"+d.slice(7,9);
-  if(d.length>=9) out += "-"+d.slice(9,11);
-  return out;
+  // Нейтральная чистка: не навязываем +7 и не переформатируем.
+  // Пользователь сам вводит код страны, мы только убираем мусор.
+  if(!v) return "";
+  let s = String(v).replace(/[^\d+]/g,"");
+  if(s.startsWith("+")) s = "+" + s.slice(1).replace(/\+/g,"");
+  else s = s.replace(/\+/g,"");
+  return s;
 }
 function prettyPhoneError(err){
   const m = String((err&&err.message)||err||"");
-  if(/invalid phone|invalid.*phone|phone.*invalid/i.test(m)) return "Неверный формат номера. Пример: +7 700 123-45-67";
+  if(/invalid phone|invalid.*phone|phone.*invalid/i.test(m)) return "Неверный формат номера. Введи номер с кодом страны.";
   if(/rate limit|too many|limit|429/i.test(m)) return "Слишком много SMS. Подожди немного и попробуй снова.";
   if(/expired|invalid.*otp|invalid.*token|otp/i.test(m)) return "Неверный или истёкший код. Запроси новый код.";
   if(/not.*enabled|phone.*provider|signups.*not.*allowed/i.test(m)) return "Вход по SMS не включён в Supabase. Включи Phone Auth в Dashboard → Authentication → Providers → Phone.";
@@ -6300,7 +6323,7 @@ async function uploadToImageKit(fileOrBlob, folder){
       fd.append("fileName", `under-${Date.now()}.jpg`);
       fd.append("folder", "/"+String(f).replace(/^\/+/,""));
       fd.append("publicKey", IMAGEKIT_PUBLIC_KEY);
-      fd.append("signature", phoneAuth.signature); fd.append("expire", String(phoneAuth.expire)); fd.append("token", phoneAuth.token);
+      fd.append("signature", auth.signature); fd.append("expire", String(auth.expire)); fd.append("token", auth.token);
       const up = await fetch("https://upload.imagekit.io/api/v1/files/upload", { method:"POST", body: fd });
       const j = await up.json();
       if(!up.ok || !j.url) throw new Error(j.message||"ImageKit upload failed");
@@ -7045,7 +7068,7 @@ function wrapSupaUser(u){
     reload: async ()=>{ const { data } = await supabaseClient.auth.getSession(); if(data?.session?.user){ const u2 = wrapSupaUser(data.session.user); currentUser = u2; } return Promise.resolve(); },
     resendPhoneOtp: async ()=>{ if(typeof showToast==="function") showToast("Under","Подтверждение по SMS уже выполнено", null); return Promise.resolve(); },
     updateProfile: async (patch)=>{ if(patch && patch.displayName && currentUserData) { currentUserData.DisplayName=patch.displayName; } return Promise.resolve(); },
-    delete: async ()=>{ try{ await supabaseClient.from("profiles").delete().eq("id", u.id); }catch(e){} await supabaseClient.phoneAuth.signOut(); return Promise.resolve(); },
+    delete: async ()=>{ try{ await supabaseClient.from("profiles").delete().eq("id", u.id); }catch(e){} await supabaseClient?.auth?.signOut?.(); return Promise.resolve(); },
     getIdToken: async ()=>{ const { data } = await supabaseClient.auth.getSession(); return data?.session?.access_token||""; }
   };
   return obj;
@@ -7084,7 +7107,7 @@ async function startOtpTimer(seconds, elId){
 }
 async function sendPhoneOtp(phoneRaw){
   const phone = normalizePhone(phoneRaw);
-  if(!isValidPhone(phone)) throw new Error("Неверный формат номера. Пример: +7 700 123-45-67");
+  if(!isValidPhone(phone)) throw new Error("Неверный формат номера. Введи номер с кодом страны.");
   _otpPhone = phone;
   const { error } = await supabaseClient.auth.signInWithOtp({ phone, options:{ shouldCreateUser:true } });
   if(error) throw new Error(prettyPhoneError(error));
@@ -7109,7 +7132,7 @@ const phoneAuth = {
   signInWithOtp: (opts)=> supabaseClient.auth.signInWithOtp(opts),
   verifyOtp: (opts)=> supabaseClient.auth.verifyOtp(opts),
   get currentUser(){ return currentUser; },
-  async signOut(){ await supabaseClient.phoneAuth.signOut(); currentUser=null; currentUserData={}; },
+  async signOut(){ await supabaseClient?.auth?.signOut?.(); currentUser=null; currentUserData={}; },
   onAuthStateChanged(cb){
     supabaseClient.auth.onAuthStateChange(async (event, session)=>{
       const u = session?.user ? wrapSupaUser(session.user) : null;
@@ -7473,7 +7496,7 @@ function declineRequest(fromUid){
         }
     })();
     const T={
-        ru:{fan_btn:'Стать фанатом',unfan_btn:'Отписаться',online:'Онлайн',offline:'Не в сети',typing:'печатает…',edited_tag:'(изм.)',send_err:'Ошибка: ',load_err:'Ошибка: ',empty_chats:'Чатов пока нет',empty_notifs:'Событий пока нет',empty_users:'Пусто',empty_fans:'Фанатов пока нет',empty_idols:'Кумиров пока нет',notif_new_fan:'стал твоим фанатом',notif_new_msg:'написал тебе:',voice_too_short:'Слишком короткое',img_only:'Только изображения!',report_sent:'Жалоба отправлена. Спасибо!',report_select:'Выберите причину',report_post_title:'Жалоба на пост',pin_bar:'Закреплено:',reply_to:'Ответ:',notif_new_like:'лайкнул ваш пост',notif_new_comment:'прокомментировал ваш пост',no_posts:'Постов пока нет',no_comments:'Нет комментариев',just_now:'только что',seen:'Просмотрено',messages:'Сообщения',events:'События',explore:'Поиск',feed:'Лента',subscriptions:'Подписки',recommendations:'Рекомендации',refresh:'Обновить',no_feed:'Постов в ленте пока нет',no_recommendations:'Рекомендаций пока нет',verify_title:'Подтвердите email',verify_desc:'Проверьте почту и подтвердите аккаунт',verify_resend:'Отправить повторно',verify_confirm:'Я подтвердил',signout:'Выйти',auth_sub:'Войдите или создайте аккаунт',email_label:'Email',pass_label:'Пароль',forgot_pass:'Забыли пароль?',login_btn:'Войти',register_btn:'Создать аккаунт',terms:'Регистрируясь, вы принимаете <a href="agrees.html" target="_blank" style="color:var(--accent);text-decoration:underline;">условия использования</a> и <a href="privacy-policy.html" target="_blank" style="color:var(--accent);text-decoration:underline;">политику конфиденциальности</a>',terms_label:'Условия использования',privacy_policy_label:'Политика конфиденциальности',child_safety_label:'Безопасность детей',fans_label:'Фанаты',coins_label:'Монеты',idols_label:'Кумиры',new_post_btn:'Новый пост',feed_title:'Лента',subs_tab:'Подписки',rec_tab:'Рекомендации',explore_title:'Поиск',search_users:'Люди',search_messages_btn:'🔍 Поиск сообщений',search_messages:'Поиск по сообщениям...',search_groups:'Группы',search_channels:'Каналы',search_posts:'Посты',chats_title:'Сообщения',settings_title:'Настройки',account_label:'Аккаунт',appearance_label:'Оформление',privacy_label:'Приватность',notifs_label:'Уведомления',lang_label:'Язык',info_label:'Информация',delete_account:'Удалить аккаунт',avatar_hint:'Выберите аватар',theme_label:'Тема',light_theme:'Светлая',dark_theme:'Тёмная',accent_label:'Цвет акцента',who_can_msg:'Кто может писать',everyone:'Все',only_fans:'Только фанаты',unknown:'Неизвестно',nobody:'Никто',show_online:'Показывать онлайн',show_fans:'Показывать фанатов',show_idols:'Показывать кумиров',searchable:'Найти в поиске',read_receipts:'Уведомления о прочтении',allow_reactions:'Разрешить реакции',save_btn:'Сохранить',enable_notifs:'Включить уведомления',created_at:'Аккаунт создан:',version:'Версия:',back_btn:'Назад',write_btn:'Написать',report_btn:'Пожаловаться',nav_profile:'Профиль',nav_feed:'Лента',nav_explore:'Поиск',nav_chats:'Чаты',nav_settings:'Настройки',editing_label:'Редактирование',replying_label:'Ответ',send_voice:'Отправить',chat_info_title:'Информация',comments_title:'Комментарии',new_post_title:'Новый пост',publish_btn:'Опубликовать',add_photo_hint:'Нажмите, чтобы добавить фото',none:'Нет',draw:'Рисовать',undo_btn:'Отмена',save_photo:'⬇ Сохранить',preview_title:'Предпросмотр',crop:'Обрезать',cancel_btn:'Отмена',send_btn:'Отправить',reply_btn:'Ответить',copy_btn:'Копировать',edit_btn:'Изменить',pin_btn:'Закрепить',delete_btn:'Удалить',report_title:'Жалоба',report_send_btn:'Отправить жалобу',pin_title:'Закрепить сообщение',create_group_title:'Создать группу',basic_info:'Основное',public_label:'Публичный (виден в поиске)',add_members:'Добавить участников',create_btn:'Создать',group_settings_title:'Настройки группы',edit_info:'Изменить',who_can_write:'Кто может писать',all_members:'Все участники',only_admins:'Только админы',admins_label:'Администраторы',username_prompt_title:'Выберите @username',username_prompt_desc:'Уникальный username для поиска',later_btn:'Позже',share_title:'Поделиться постом',post_actions_title:'Действия с постом',edit_caption:'Изменить подпись',delete_post:'Удалить пост',edit_caption_label:'Изменить подпись',stickers_title:'Стикеры',recent_stickers:'Недавние',all_stickers:'Все стикеры',profile_color_label:'Цвет профиля',subscribe_btn:'Подписаться',music_label:'Поиск песен',search_track_placeholder:'Поиск трека, артиста...',searching:'Ищем...',nothing_found:'Ничего не нашли',enter_track_name:'Введи название трека',enter_query:'Введи запрос',searching_itunes:'Ищем в iTunes...',error_search:'Ошибка',error_search_full:'Ошибка поиска',delete_confirm:'Удалить?',delete_for_me:'Удалить у себя',delete_for_both:'Удалить у обоих',confirm_delete_both:'Удалить чат у обоих? Это удалит всю переписку',cannot_delete_others:'Нельзя удалить чужое сообщение для всех',view_profile:'Профиль',mute_btn:'Замутить',pin_chat:'Закрепить',delete_chat:'Удалить чат',search_placeholder_track:'Поиск трека, артиста...',unsubscribe_btn:'Отписаться',join_btn:'Присоединиться',leave_btn:'Покинуть',requests_label:'Запросы', request_accept:'Принять', request_decline:'Отклонить', request_sent:'Запрос отправлен', request_already:'Запрос уже отправлен', mutual_only:'Вы не подписаны друг на друга', edit_profile:'Редактировать', my_profile:'Мой профиль',events_title:'События',search_placeholder:'Поиск...',message_placeholder:'Сообщение...',comment_placeholder:'Написать комментарий...',caption_placeholder:'Подпись... (необязательно)',group_name_placeholder:'Название',group_username_placeholder:'@username (уникальный)',group_desc_placeholder:'Описание',member_search_placeholder:'Поиск пользователей...',admin_search_placeholder:'Добавить админа...',username_placeholder:'@username (буквы, цифры, _)',name_placeholder:'Твое имя',status_placeholder:'Статус',share_profile_title:'Поделиться профилем',share_my_profile_title:'Мой профиль',link_copied:'Ссылка скопирована!',copied:'Скопировано!',only_admins_write:'Только админы могут писать',user_blocked:'Пользователь заблокирован',you_blocked_user:'Вы заблокировали пользователя',user_restricted:'Пользователь ограничил доступ',avatar_choose_title:'Выберите аватар',joined_label:'Вы участник',subscribed_label:'Вы подписаны',join_prompt:'Присоединитесь чтобы писать',sub_prompt:'Подпишитесь чтобы получать обновления',posts_hidden_blocked:'Посты скрыты — пользователь заблокирован',blocked_cannot_send:'Нельзя отправить — пользователь заблокирован',admin_only_pin:'Только админы могут закреплять',unmute_btn:'Размутить',mute_subs_btn:'🔕 Замутить',not_member_label:'Вы не участник',channel_muted:'Канал замьючен',admin_add_hint:'Введите имя или @username',admin_remove_confirm:'Удалить админа?',creator_only:'Только создатель может это делать',tap_to_change:'Нажмите чтобы изменить',change_avatar:'Сменить аватар',avatar_updated:'Аватар обновлен',group_created:'Группа создана',channel_created:'Канал создан',joined_group:'Вступил в группу',subscribed_channel:'Подписался',leave_group_confirm:'Покинуть группу?',leave_channel_confirm:'Отписаться от канала?',enter_group_name:'Введите название',enter_username:'Введите username для группы',username_taken:'Username занят',mutual_only_groups:'Только взаимные подписки могут быть добавлены в группу. Подпишитесь друг на друга, чтобы добавить.',kick_confirm:'Удалить участника?',kick_btn:'Удалить',today_label:'Сегодня',yesterday_label:'Вчера',you_label:'Вы',delete_for_all:'Удалить у всех',no_photos:'Нет фото',no_messages:'Нет сообщений',carousel_hint:'Листай и тапай по карусели',choose_avatar_label:'Выбери аватарку',seven_photos_label:'7 фото • выбери активную',seen_by:'Просмотрели',who_seen:'Кто посмотрел',seen_count:'просмотров',mute_for:'Замутить на',mute_5m:'5 минут',mute_15m:'15 минут',mute_1h:'1 час',mute_1d:'1 день',mute_forever:'Навсегда',unmute_label:'Размутить',muted_label:'Замьючен',admin_tools:'Инструменты админа',kick_and_mute:'Выгнать / Замутить',view_seen:'Посмотреть просмотры',draft_label:'Черновик',no_seen:'Нет просмотров',close_btn:'Закрыть',upload_avatar:'Загрузить аватар',        stone_title:'Питомец Камень',
+        ru:{fan_btn:'Стать фанатом',unfan_btn:'Отписаться',online:'Онлайн',offline:'Не в сети',typing:'печатает…',edited_tag:'(изм.)',send_err:'Ошибка: ',load_err:'Ошибка: ',empty_chats:'Чатов пока нет',empty_notifs:'Событий пока нет',empty_users:'Пусто',empty_fans:'Фанатов пока нет',empty_idols:'Кумиров пока нет',notif_new_fan:'стал твоим фанатом',notif_new_msg:'написал тебе:',voice_too_short:'Слишком короткое',img_only:'Только изображения!',report_sent:'Жалоба отправлена. Спасибо!',report_select:'Выберите причину',report_post_title:'Жалоба на пост',pin_bar:'Закреплено:',reply_to:'Ответ:',notif_new_like:'лайкнул ваш пост',notif_new_comment:'прокомментировал ваш пост',no_posts:'Постов пока нет',no_comments:'Нет комментариев',just_now:'только что',seen:'Просмотрено',messages:'Сообщения',events:'События',explore:'Поиск',feed:'Лента',subscriptions:'Подписки',recommendations:'Рекомендации',refresh:'Обновить',no_feed:'Постов в ленте пока нет',no_recommendations:'Рекомендаций пока нет',verify_title:'Подтвердите email',verify_desc:'Проверьте почту и подтвердите аккаунт',verify_resend:'Отправить повторно',verify_confirm:'Я подтвердил',signout:'Выйти',auth_sub:'Введи номер телефона, пришлём код в SMS',email_label:'Email',pass_label:'Пароль',forgot_pass:'Забыли пароль?',login_btn:'Войти',register_btn:'Начать',start_btn:'Начать',start_title:'Начать',confirm_btn:'Подтвердить код',terms:'Нажимая «Начать», вы принимаете <a href="agrees.html" target="_blank" style="color:var(--accent);text-decoration:underline;">условия использования</a> и <a href="privacy-policy.html" target="_blank" style="color:var(--accent);text-decoration:underline;">политику конфиденциальности</a>',terms_label:'Условия использования',privacy_policy_label:'Политика конфиденциальности',child_safety_label:'Безопасность детей',fans_label:'Фанаты',coins_label:'Монеты',idols_label:'Кумиры',new_post_btn:'Новый пост',feed_title:'Лента',subs_tab:'Подписки',rec_tab:'Рекомендации',explore_title:'Поиск',search_users:'Люди',search_messages_btn:'🔍 Поиск сообщений',search_messages:'Поиск по сообщениям...',search_groups:'Группы',search_channels:'Каналы',search_posts:'Посты',chats_title:'Сообщения',settings_title:'Настройки',account_label:'Аккаунт',appearance_label:'Оформление',privacy_label:'Приватность',notifs_label:'Уведомления',lang_label:'Язык',info_label:'Информация',delete_account:'Удалить аккаунт',avatar_hint:'Выберите аватар',theme_label:'Тема',light_theme:'Светлая',dark_theme:'Тёмная',accent_label:'Цвет акцента',who_can_msg:'Кто может писать',everyone:'Все',only_fans:'Только фанаты',unknown:'Неизвестно',nobody:'Никто',show_online:'Показывать онлайн',show_fans:'Показывать фанатов',show_idols:'Показывать кумиров',searchable:'Найти в поиске',read_receipts:'Уведомления о прочтении',allow_reactions:'Разрешить реакции',save_btn:'Сохранить',enable_notifs:'Включить уведомления',created_at:'Аккаунт создан:',version:'Версия:',back_btn:'Назад',write_btn:'Написать',report_btn:'Пожаловаться',nav_profile:'Профиль',nav_feed:'Лента',nav_explore:'Поиск',nav_chats:'Чаты',nav_settings:'Настройки',editing_label:'Редактирование',replying_label:'Ответ',send_voice:'Отправить',chat_info_title:'Информация',comments_title:'Комментарии',new_post_title:'Новый пост',publish_btn:'Опубликовать',add_photo_hint:'Нажмите, чтобы добавить фото',none:'Нет',draw:'Рисовать',undo_btn:'Отмена',save_photo:'⬇ Сохранить',preview_title:'Предпросмотр',crop:'Обрезать',cancel_btn:'Отмена',send_btn:'Отправить',reply_btn:'Ответить',copy_btn:'Копировать',edit_btn:'Изменить',pin_btn:'Закрепить',delete_btn:'Удалить',report_title:'Жалоба',report_send_btn:'Отправить жалобу',pin_title:'Закрепить сообщение',create_group_title:'Создать группу',basic_info:'Основное',public_label:'Публичный (виден в поиске)',add_members:'Добавить участников',create_btn:'Создать',group_settings_title:'Настройки группы',edit_info:'Изменить',who_can_write:'Кто может писать',all_members:'Все участники',only_admins:'Только админы',admins_label:'Администраторы',username_prompt_title:'Выберите @username',username_prompt_desc:'Уникальный username для поиска',later_btn:'Позже',share_title:'Поделиться постом',post_actions_title:'Действия с постом',edit_caption:'Изменить подпись',delete_post:'Удалить пост',edit_caption_label:'Изменить подпись',stickers_title:'Стикеры',recent_stickers:'Недавние',all_stickers:'Все стикеры',profile_color_label:'Цвет профиля',subscribe_btn:'Подписаться',music_label:'Поиск песен',search_track_placeholder:'Поиск трека, артиста...',searching:'Ищем...',nothing_found:'Ничего не нашли',enter_track_name:'Введи название трека',enter_query:'Введи запрос',searching_itunes:'Ищем в iTunes...',error_search:'Ошибка',error_search_full:'Ошибка поиска',delete_confirm:'Удалить?',delete_for_me:'Удалить у себя',delete_for_both:'Удалить у обоих',confirm_delete_both:'Удалить чат у обоих? Это удалит всю переписку',cannot_delete_others:'Нельзя удалить чужое сообщение для всех',view_profile:'Профиль',mute_btn:'Замутить',pin_chat:'Закрепить',delete_chat:'Удалить чат',search_placeholder_track:'Поиск трека, артиста...',unsubscribe_btn:'Отписаться',join_btn:'Присоединиться',leave_btn:'Покинуть',requests_label:'Запросы', request_accept:'Принять', request_decline:'Отклонить', request_sent:'Запрос отправлен', request_already:'Запрос уже отправлен', mutual_only:'Вы не подписаны друг на друга', edit_profile:'Редактировать', my_profile:'Мой профиль',events_title:'События',search_placeholder:'Поиск...',message_placeholder:'Сообщение...',comment_placeholder:'Написать комментарий...',caption_placeholder:'Подпись... (необязательно)',group_name_placeholder:'Название',group_username_placeholder:'@username (уникальный)',group_desc_placeholder:'Описание',member_search_placeholder:'Поиск пользователей...',admin_search_placeholder:'Добавить админа...',username_placeholder:'@username (буквы, цифры, _)',name_placeholder:'Твое имя',status_placeholder:'Статус',share_profile_title:'Поделиться профилем',share_my_profile_title:'Мой профиль',link_copied:'Ссылка скопирована!',copied:'Скопировано!',only_admins_write:'Только админы могут писать',user_blocked:'Пользователь заблокирован',you_blocked_user:'Вы заблокировали пользователя',user_restricted:'Пользователь ограничил доступ',avatar_choose_title:'Выберите аватар',joined_label:'Вы участник',subscribed_label:'Вы подписаны',join_prompt:'Присоединитесь чтобы писать',sub_prompt:'Подпишитесь чтобы получать обновления',posts_hidden_blocked:'Посты скрыты — пользователь заблокирован',blocked_cannot_send:'Нельзя отправить — пользователь заблокирован',admin_only_pin:'Только админы могут закреплять',unmute_btn:'Размутить',mute_subs_btn:'🔕 Замутить',not_member_label:'Вы не участник',channel_muted:'Канал замьючен',admin_add_hint:'Введите имя или @username',admin_remove_confirm:'Удалить админа?',creator_only:'Только создатель может это делать',tap_to_change:'Нажмите чтобы изменить',change_avatar:'Сменить аватар',avatar_updated:'Аватар обновлен',group_created:'Группа создана',channel_created:'Канал создан',joined_group:'Вступил в группу',subscribed_channel:'Подписался',leave_group_confirm:'Покинуть группу?',leave_channel_confirm:'Отписаться от канала?',enter_group_name:'Введите название',enter_username:'Введите username для группы',username_taken:'Username занят',mutual_only_groups:'Только взаимные подписки могут быть добавлены в группу. Подпишитесь друг на друга, чтобы добавить.',kick_confirm:'Удалить участника?',kick_btn:'Удалить',today_label:'Сегодня',yesterday_label:'Вчера',you_label:'Вы',delete_for_all:'Удалить у всех',no_photos:'Нет фото',no_messages:'Нет сообщений',carousel_hint:'Листай и тапай по карусели',choose_avatar_label:'Выбери аватарку',seven_photos_label:'7 фото • выбери активную',seen_by:'Просмотрели',who_seen:'Кто посмотрел',seen_count:'просмотров',mute_for:'Замутить на',mute_5m:'5 минут',mute_15m:'15 минут',mute_1h:'1 час',mute_1d:'1 день',mute_forever:'Навсегда',unmute_label:'Размутить',muted_label:'Замьючен',admin_tools:'Инструменты админа',kick_and_mute:'Выгнать / Замутить',view_seen:'Посмотреть просмотры',draft_label:'Черновик',no_seen:'Нет просмотров',close_btn:'Закрыть',upload_avatar:'Загрузить аватар',        stone_title:'Питомец Камень',
         stone_level:'Уровень',
         stone_tasks:'Задания чтобы быстрее расти',
         stone_task_daily:'Отправь 5 сообщений ежедневно',
@@ -7495,7 +7518,7 @@ function declineRequest(fromUid){
         stone_gone:'💔 Камень пропал! Уровень закончился',
         stone_invite_btn:'🪨 Вырастить камень вместе',
         avatar_uploaded:'Аватар загружен'},
-        en:{fan_btn:'Become Fan',unfan_btn:'Unfollow',online:'Online',offline:'Offline',typing:'typing…',edited_tag:'(edited)',send_err:'Error: ',load_err:'Error: ',empty_chats:'No chats yet',empty_notifs:'No events yet',empty_users:'Empty',empty_fans:'No fans yet',empty_idols:'No idols yet',notif_new_fan:'became your fan',notif_new_msg:'wrote you:',voice_too_short:'Too short',img_only:'Images only!',report_sent:'Report sent. Thank you!',report_select:'Select a reason',report_post_title:'Report post',pin_bar:'Pinned:',reply_to:'Reply:',notif_new_like:'liked your post',notif_new_comment:'commented on your post',no_posts:'No posts yet',no_comments:'No comments yet',just_now:'just now',seen:'Seen',messages:'Messages',events:'Events',explore:'Explore',feed:'Feed',subscriptions:'Subscriptions',recommendations:'Recommendations',refresh:'Refresh',no_feed:'No posts in feed yet',no_recommendations:'No recommendations yet',verify_title:'Verify email',verify_desc:'Check your email and verify your account',verify_resend:'Resend',verify_confirm:'I confirmed',signout:'Sign out',auth_sub:'Sign in or create an account',email_label:'Email',pass_label:'Password',forgot_pass:'Forgot password?',login_btn:'Sign in',register_btn:'Create account',terms:'By registering you agree to the <a href="agrees.html" target="_blank" style="color:var(--accent);text-decoration:underline;">terms of use</a> and <a href="privacy-policy.html" target="_blank" style="color:var(--accent);text-decoration:underline;">privacy policy</a>',terms_label:'Terms of Use',privacy_policy_label:'Privacy Policy',child_safety_label:'Child Safety Standards',fans_label:'Fans',coins_label:'Coins',idols_label:'Idols',new_post_btn:'New post',feed_title:'Feed',subs_tab:'Subscriptions',rec_tab:'Recommendations',explore_title:'Explore',search_users:'People',search_messages_btn:'🔍 Search messages',search_messages:'Search messages...',search_groups:'Groups',search_channels:'Channels',search_posts:'Posts',chats_title:'Messages',settings_title:'Settings',account_label:'Account',appearance_label:'Appearance',privacy_label:'Privacy',notifs_label:'Notifications',lang_label:'Language',info_label:'Info',delete_account:'Delete account',avatar_hint:'Choose avatar',theme_label:'Theme',light_theme:'Light',dark_theme:'Dark',accent_label:'Accent color',who_can_msg:'Who can write',everyone:'Everyone',only_fans:'Only fans',nobody:'Nobody',show_online:'Show online',show_fans:'Show fans',show_idols:'Show idols',unknown:'Unknown',searchable:'Searchable',read_receipts:'Read receipts',allow_reactions:'Allow reactions',save_btn:'Save',enable_notifs:'Enable notifications',created_at:'Account created:',version:'Version:',back_btn:'Back',write_btn:'Write',report_btn:'Report',nav_profile:'Profile',nav_feed:'Feed',nav_explore:'Explore',nav_chats:'Chats',nav_settings:'Settings',editing_label:'Editing',replying_label:'Replying',send_voice:'Send',chat_info_title:'Info',comments_title:'Comments',new_post_title:'New post',publish_btn:'Publish',add_photo_hint:'Tap to add photo',none:'None',draw:'Draw',undo_btn:'Undo',save_photo:'⬇ Save',preview_title:'Preview',crop:'Crop',cancel_btn:'Cancel',send_btn:'Send',reply_btn:'Reply',copy_btn:'Copy',edit_btn:'Edit',pin_btn:'Pin',delete_btn:'Delete',report_title:'Report',report_send_btn:'Send report',pin_title:'Pin message',create_group_title:'Create group',basic_info:'Basic',public_label:'Public (visible in search)',add_members:'Add members',create_btn:'Create',group_settings_title:'Group settings',edit_info:'Edit',who_can_write:'Who can write',all_members:'All members',only_admins:'Only admins',admins_label:'Admins',username_prompt_title:'Choose @username',username_prompt_desc:'Unique username for search',later_btn:'Later',share_title:'Share post',post_actions_title:'Post actions',edit_caption:'Edit caption',delete_post:'Delete post',edit_caption_label:'Edit caption',stickers_title:'Stickers',recent_stickers:'Recent',all_stickers:'All stickers',profile_color_label:'Profile color',subscribe_btn:'Subscribe',music_label:'Search songs',search_track_placeholder:'Search track, artist...',searching:'Searching...',nothing_found:'Nothing found',enter_track_name:'Enter track name',enter_query:'Enter query',searching_itunes:'Searching iTunes...',error_search:'Error',error_search_full:'Search error',delete_confirm:'Delete?',delete_for_me:'Delete for me',delete_for_both:'Delete for everyone',confirm_delete_both:'Delete chat for both? This will delete all messages',cannot_delete_others:'Cannot delete others message for everyone',view_profile:'Profile',mute_btn:'Mute',pin_chat:'Pin',delete_chat:'Delete chat',search_placeholder_track:'Search track, artist...',welcome_title:'Welcome to Under',choose_avatar:'Choose avatar',name_label:'Name',status_label:'Status',start_btn:'Start',block_btn:'Block',voice_msg:'Voice message',photo_msg:'Photo',sticker_msg:'Sticker',unsubscribe_btn:'Unsubscribe',join_btn:'Join',leave_btn:'Leave',requests_label:'Requests', request_accept:'Accept', request_decline:'Decline', request_sent:'Request sent', request_already:'Request already sent', mutual_only:'Not mutual following', edit_profile:'Edit', my_profile:'My profile',events_title:'Events',search_placeholder:'Search...',message_placeholder:'Message...',comment_placeholder:'Write a comment...',caption_placeholder:'Caption... (optional)',group_name_placeholder:'Name',group_username_placeholder:'@username (unique)',group_desc_placeholder:'Description',member_search_placeholder:'Search users...',admin_search_placeholder:'Add admin...',username_placeholder:'@username (letters, numbers, _)',name_placeholder:'Your name',status_placeholder:'Status',share_profile_title:'Share profile',share_my_profile_title:'My profile',link_copied:'Link copied!',copied:'Copied!',only_admins_write:'Only admins can write',user_blocked:'User blocked',you_blocked_user:'You blocked user',user_restricted:'User restricted access',avatar_choose_title:'Choose avatar',joined_label:'You are a member',subscribed_label:'You are subscribed',join_prompt:'Join to write',sub_prompt:'Subscribe to get updates',posts_hidden_blocked:'Posts hidden — user blocked',blocked_cannot_send:'Cannot send — user blocked',admin_only_pin:'Only admins can pin',unmute_btn:'Unmute',mute_subs_btn:'🔕 Mute',not_member_label:'Not a member',channel_muted:'Channel muted',admin_add_hint:'Enter name or @username',admin_remove_confirm:'Remove admin?',creator_only:'Only creator can do this',tap_to_change:'Tap to change',change_avatar:'Change avatar',avatar_updated:'Avatar updated',group_created:'Group created',channel_created:'Channel created',joined_group:'Joined group',subscribed_channel:'Subscribed',leave_group_confirm:'Leave group?',leave_channel_confirm:'Unsubscribe from channel?',enter_group_name:'Enter name',enter_username:'Enter username for group',username_taken:'Username taken',mutual_only_groups:'Only mutual follows can be added to group. Follow each other to add.',kick_confirm:'Remove member?',kick_btn:'Remove',today_label:'Today',yesterday_label:'Yesterday',you_label:'You',delete_for_all:'Delete for everyone',no_photos:'No photos',no_messages:'No messages',carousel_hint:'Swipe and tap carousel',choose_avatar_label:'Choose avatar',seven_photos_label:'7 photos • pick active',seen_by:'Seen by',who_seen:'Who saw',seen_count:'views',mute_for:'Mute for',mute_5m:'5 minutes',mute_15m:'15 minutes',mute_1h:'1 hour',mute_1d:'1 day',mute_forever:'Forever',unmute_label:'Unmute',muted_label:'Muted',admin_tools:'Admin tools',kick_and_mute:'Kick / Mute',view_seen:'View seen',draft_label:'Draft',no_seen:'No views',close_btn:'Close',upload_avatar:'Upload avatar',        stone_title:'Stone Pet',
+        en:{fan_btn:'Become Fan',unfan_btn:'Unfollow',online:'Online',offline:'Offline',typing:'typing…',edited_tag:'(edited)',send_err:'Error: ',load_err:'Error: ',empty_chats:'No chats yet',empty_notifs:'No events yet',empty_users:'Empty',empty_fans:'No fans yet',empty_idols:'No idols yet',notif_new_fan:'became your fan',notif_new_msg:'wrote you:',voice_too_short:'Too short',img_only:'Images only!',report_sent:'Report sent. Thank you!',report_select:'Select a reason',report_post_title:'Report post',pin_bar:'Pinned:',reply_to:'Reply:',notif_new_like:'liked your post',notif_new_comment:'commented on your post',no_posts:'No posts yet',no_comments:'No comments yet',just_now:'just now',seen:'Seen',messages:'Messages',events:'Events',explore:'Explore',feed:'Feed',subscriptions:'Subscriptions',recommendations:'Recommendations',refresh:'Refresh',no_feed:'No posts in feed yet',no_recommendations:'No recommendations yet',verify_title:'Verify email',verify_desc:'Check your email and verify your account',verify_resend:'Resend',verify_confirm:'I confirmed',signout:'Sign out',auth_sub:'Enter your phone number, we\'ll send an SMS code',email_label:'Email',pass_label:'Password',forgot_pass:'Forgot password?',login_btn:'Sign in',register_btn:'Start',start_btn:'Start',start_title:'Start',confirm_btn:'Confirm code',terms:'By tapping “Start”, you agree to the <a href="agrees.html" target="_blank" style="color:var(--accent);text-decoration:underline;">terms of use</a> and <a href="privacy-policy.html" target="_blank" style="color:var(--accent);text-decoration:underline;">privacy policy</a>',terms_label:'Terms of Use',privacy_policy_label:'Privacy Policy',child_safety_label:'Child Safety Standards',fans_label:'Fans',coins_label:'Coins',idols_label:'Idols',new_post_btn:'New post',feed_title:'Feed',subs_tab:'Subscriptions',rec_tab:'Recommendations',explore_title:'Explore',search_users:'People',search_messages_btn:'🔍 Search messages',search_messages:'Search messages...',search_groups:'Groups',search_channels:'Channels',search_posts:'Posts',chats_title:'Messages',settings_title:'Settings',account_label:'Account',appearance_label:'Appearance',privacy_label:'Privacy',notifs_label:'Notifications',lang_label:'Language',info_label:'Info',delete_account:'Delete account',avatar_hint:'Choose avatar',theme_label:'Theme',light_theme:'Light',dark_theme:'Dark',accent_label:'Accent color',who_can_msg:'Who can write',everyone:'Everyone',only_fans:'Only fans',nobody:'Nobody',show_online:'Show online',show_fans:'Show fans',show_idols:'Show idols',unknown:'Unknown',searchable:'Searchable',read_receipts:'Read receipts',allow_reactions:'Allow reactions',save_btn:'Save',enable_notifs:'Enable notifications',created_at:'Account created:',version:'Version:',back_btn:'Back',write_btn:'Write',report_btn:'Report',nav_profile:'Profile',nav_feed:'Feed',nav_explore:'Explore',nav_chats:'Chats',nav_settings:'Settings',editing_label:'Editing',replying_label:'Replying',send_voice:'Send',chat_info_title:'Info',comments_title:'Comments',new_post_title:'New post',publish_btn:'Publish',add_photo_hint:'Tap to add photo',none:'None',draw:'Draw',undo_btn:'Undo',save_photo:'⬇ Save',preview_title:'Preview',crop:'Crop',cancel_btn:'Cancel',send_btn:'Send',reply_btn:'Reply',copy_btn:'Copy',edit_btn:'Edit',pin_btn:'Pin',delete_btn:'Delete',report_title:'Report',report_send_btn:'Send report',pin_title:'Pin message',create_group_title:'Create group',basic_info:'Basic',public_label:'Public (visible in search)',add_members:'Add members',create_btn:'Create',group_settings_title:'Group settings',edit_info:'Edit',who_can_write:'Who can write',all_members:'All members',only_admins:'Only admins',admins_label:'Admins',username_prompt_title:'Choose @username',username_prompt_desc:'Unique username for search',later_btn:'Later',share_title:'Share post',post_actions_title:'Post actions',edit_caption:'Edit caption',delete_post:'Delete post',edit_caption_label:'Edit caption',stickers_title:'Stickers',recent_stickers:'Recent',all_stickers:'All stickers',profile_color_label:'Profile color',subscribe_btn:'Subscribe',music_label:'Search songs',search_track_placeholder:'Search track, artist...',searching:'Searching...',nothing_found:'Nothing found',enter_track_name:'Enter track name',enter_query:'Enter query',searching_itunes:'Searching iTunes...',error_search:'Error',error_search_full:'Search error',delete_confirm:'Delete?',delete_for_me:'Delete for me',delete_for_both:'Delete for everyone',confirm_delete_both:'Delete chat for both? This will delete all messages',cannot_delete_others:'Cannot delete others message for everyone',view_profile:'Profile',mute_btn:'Mute',pin_chat:'Pin',delete_chat:'Delete chat',search_placeholder_track:'Search track, artist...',welcome_title:'Welcome to Under',choose_avatar:'Choose avatar',name_label:'Name',status_label:'Status',start_btn:'Start',block_btn:'Block',voice_msg:'Voice message',photo_msg:'Photo',sticker_msg:'Sticker',unsubscribe_btn:'Unsubscribe',join_btn:'Join',leave_btn:'Leave',requests_label:'Requests', request_accept:'Accept', request_decline:'Decline', request_sent:'Request sent', request_already:'Request already sent', mutual_only:'Not mutual following', edit_profile:'Edit', my_profile:'My profile',events_title:'Events',search_placeholder:'Search...',message_placeholder:'Message...',comment_placeholder:'Write a comment...',caption_placeholder:'Caption... (optional)',group_name_placeholder:'Name',group_username_placeholder:'@username (unique)',group_desc_placeholder:'Description',member_search_placeholder:'Search users...',admin_search_placeholder:'Add admin...',username_placeholder:'@username (letters, numbers, _)',name_placeholder:'Your name',status_placeholder:'Status',share_profile_title:'Share profile',share_my_profile_title:'My profile',link_copied:'Link copied!',copied:'Copied!',only_admins_write:'Only admins can write',user_blocked:'User blocked',you_blocked_user:'You blocked user',user_restricted:'User restricted access',avatar_choose_title:'Choose avatar',joined_label:'You are a member',subscribed_label:'You are subscribed',join_prompt:'Join to write',sub_prompt:'Subscribe to get updates',posts_hidden_blocked:'Posts hidden — user blocked',blocked_cannot_send:'Cannot send — user blocked',admin_only_pin:'Only admins can pin',unmute_btn:'Unmute',mute_subs_btn:'🔕 Mute',not_member_label:'Not a member',channel_muted:'Channel muted',admin_add_hint:'Enter name or @username',admin_remove_confirm:'Remove admin?',creator_only:'Only creator can do this',tap_to_change:'Tap to change',change_avatar:'Change avatar',avatar_updated:'Avatar updated',group_created:'Group created',channel_created:'Channel created',joined_group:'Joined group',subscribed_channel:'Subscribed',leave_group_confirm:'Leave group?',leave_channel_confirm:'Unsubscribe from channel?',enter_group_name:'Enter name',enter_username:'Enter username for group',username_taken:'Username taken',mutual_only_groups:'Only mutual follows can be added to group. Follow each other to add.',kick_confirm:'Remove member?',kick_btn:'Remove',today_label:'Today',yesterday_label:'Yesterday',you_label:'You',delete_for_all:'Delete for everyone',no_photos:'No photos',no_messages:'No messages',carousel_hint:'Swipe and tap carousel',choose_avatar_label:'Choose avatar',seven_photos_label:'7 photos • pick active',seen_by:'Seen by',who_seen:'Who saw',seen_count:'views',mute_for:'Mute for',mute_5m:'5 minutes',mute_15m:'15 minutes',mute_1h:'1 hour',mute_1d:'1 day',mute_forever:'Forever',unmute_label:'Unmute',muted_label:'Muted',admin_tools:'Admin tools',kick_and_mute:'Kick / Mute',view_seen:'View seen',draft_label:'Draft',no_seen:'No views',close_btn:'Close',upload_avatar:'Upload avatar',        stone_title:'Stone Pet',
         stone_level:'Level',
         stone_tasks:'Tasks to grow faster',
         stone_task_daily:'Send 5 messages daily',
@@ -13992,43 +14015,33 @@ document.addEventListener('DOMContentLoaded', ()=>{ setTimeout(()=>{ initOnboard
 
 // === AUTH MODE SWITCHER ===
 function showAuthMode(mode){
-    console.log('showAuthMode FIXED:', mode);
+    // Одна форма: phone/login/register/forgot = один и тот же экран ввода номера.
+    const isPhone = (mode==='phone' || mode==='login' || mode==='register' || mode==='forgot');
+    const isOnb = (mode==='onboarding');
     try{
         const root = document.getElementById('onb-root');
         const loginForm = document.getElementById('auth-login-form');
-        const regForm = document.getElementById('auth-register-form');
         const forgotScreen = document.getElementById('screen-forgot');
         const authScreen = document.getElementById('screen-auth');
         const verifyScreen = document.getElementById('screen-verify');
-        if(root) root.style.display = (mode==='onboarding' ? '' : 'none');
+        // Видимостью управляют CSS-классы show-onb/show-phone (см. auth-single-flow-fix),
+        // а не inline display: !important в старом CSS глушил inline display:none у онбординга.
+        if(root){ root.style.display=''; root.style.pointerEvents=''; }
         if(loginForm){
-            if(mode==='login'){ loginForm.classList.remove('hidden'); loginForm.style.display=''; }
-            else { loginForm.classList.add('hidden'); }
+            if(isPhone){ loginForm.classList.remove('hidden'); loginForm.style.display=''; }
+            else { loginForm.classList.add('hidden'); loginForm.style.display=''; }
         }
-        if(regForm){
-            if(mode==='register'){ regForm.classList.remove('hidden'); regForm.style.display=''; }
-            else { regForm.classList.add('hidden'); }
-        }
-        if(forgotScreen){
-            if(mode==='forgot') forgotScreen.classList.add('active');
-            else forgotScreen.classList.remove('active');
-        }
+        if(forgotScreen){ forgotScreen.classList.remove('active'); forgotScreen.style.display='none'; }
         if(authScreen){
-            if(mode==='forgot'){ authScreen.classList.remove('active'); }
-            else {
-                authScreen.classList.add('active');
-                if(mode==='onboarding') authScreen.classList.add('onb-mode');
-                else authScreen.classList.remove('onb-mode');
-            }
+            authScreen.classList.add('active');
+            authScreen.style.display='flex';
+            authScreen.style.flexDirection='column';
+            authScreen.classList.toggle('show-onb', isOnb);
+            authScreen.classList.toggle('show-phone', isPhone);
+            if(isOnb) authScreen.classList.add('onb-mode'); else authScreen.classList.remove('onb-mode');
         }
         if(verifyScreen && mode!=='verify') verifyScreen.classList.remove('active');
-        if(mode==='forgot'){
-            if(forgotScreen) forgotScreen.classList.add('active');
-            if(authScreen) authScreen.classList.remove('active');
-            if(typeof showSection==='function') showSection('forgot');
-            return;
-        }
-        if(mode==='login' || mode==='register' || mode==='onboarding'){
+        if(isPhone || isOnb){
             if(typeof showSection==='function') showSection('auth');
         }
     }catch(e){ console.error('showAuthMode err', e); }
@@ -14040,12 +14053,9 @@ function showAuthMode(mode){
     window.showSection = function(section, fromPop){
         // handle custom sections
         if(section==='forgot'){
-            document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
-            document.getElementById('screen-forgot').classList.add('active');
-            window.currentSection='forgot';
-            if(!fromPop && !window._isPop) {
-                try{ history.pushState({type:'section', section}, '', ''); }catch(e){}
-            }
+            // Отдельного экрана "забыл пароль" больше нет: вход только по SMS.
+            if(typeof showAuthMode==='function') showAuthMode('phone');
+            window.currentSection='auth';
             return;
         }
         if(section==='complete-profile'){
@@ -14171,7 +14181,7 @@ function sendForgotPassword(){
 
 // Override original resetPassword to use new flow
 window.resetPassword = function(){
-    showAuthMode('forgot');
+    showAuthMode('phone');
     const srcEmail = document.getElementById('user-email')?.value || '';
     const dst = document.getElementById('forgot-email');
     if(dst && srcEmail) dst.value = srcEmail;
@@ -14761,37 +14771,34 @@ phoneAuth.onAuthStateChanged(user=>{
   };
 
   window.showAuthMode = function(mode){
-    console.log('[showAuthMode]', mode);
+    // Одна форма: phone/login/register/forgot = один экран ввода номера.
+    const isPhone = (mode==='phone' || mode==='login' || mode==='register' || mode==='forgot');
+    const isOnb = (mode==='onboarding');
+    console.log('[showAuthMode]', mode, isPhone ? '-> phone' : '');
     const root=document.getElementById('onb-root');
     const login=document.getElementById('auth-login-form');
-    const reg=document.getElementById('auth-register-form');
     const auth=document.getElementById('screen-auth');
     const forgot=document.getElementById('screen-forgot');
-    if(root){ root.style.display=mode==='onboarding'?'flex':'none'; root.style.pointerEvents=mode==='onboarding'?'auto':'none'; }
+    if(root){ root.style.display=''; root.style.pointerEvents=''; }
     if(login){
-      if(mode==='login'){ login.classList.remove('hidden'); login.style.display='flex'; }
-      else { login.classList.add('hidden'); login.style.display='none'; }
+      if(isPhone){ login.classList.remove('hidden'); login.style.display=''; }
+      else { login.classList.add('hidden'); login.style.display=''; }
     }
-    if(reg){
-      if(mode==='register'){ reg.classList.remove('hidden'); reg.style.display='flex'; }
-      else { reg.classList.add('hidden'); reg.style.display='none'; }
+    if(forgot){ forgot.classList.remove('active'); forgot.style.display='none'; }
+    if(auth){
+      auth.classList.add('active'); auth.style.display='flex'; auth.style.flexDirection='column';
+      auth.classList.toggle('show-onb', isOnb);
+      auth.classList.toggle('show-phone', isPhone);
+      if(isOnb) auth.classList.add('onb-mode'); else auth.classList.remove('onb-mode');
     }
-    if(forgot){
-      if(mode==='forgot'){ forgot.classList.add('active'); forgot.style.display='flex'; if(auth){ phoneAuth.classList.remove('active'); phoneAuth.style.display='none'; } }
-      else { forgot.classList.remove('active'); forgot.style.display='none'; }
-    }
-    if(auth && mode!=='forgot'){
-      phoneAuth.classList.add('active'); phoneAuth.style.display='flex';
-      if(mode==='onboarding') phoneAuth.classList.add('onb-mode');
-    }
-    if(mode==='onboarding' || mode==='login' || mode==='register'){
+    if(isOnb || isPhone){
       document.querySelectorAll('.screen').forEach(s=>{
         if(s.id!=='screen-auth' && s.id!=='screen-forgot' && s.id!=='screen-verify' && s.id!=='screen-force-avatar'){
           s.classList.remove('active');
         }
       });
       const a=document.getElementById('screen-auth');
-      if(a){ a.classList.add('active'); a.style.display='flex'; }
+      if(a){ a.classList.add('active'); a.style.display='flex'; a.style.flexDirection='column'; }
     }
   };
 
@@ -14811,8 +14818,9 @@ phoneAuth.onAuthStateChanged(user=>{
 
     // hide hitblock on onboarding
     function updHit(){
+      try{
       const auth=document.getElementById('screen-auth');
-      if(auth && phoneAuth.classList.contains('active') && phoneAuth.classList.contains('onb-mode')){
+      if(auth && auth.classList.contains('active') && auth.classList.contains('onb-mode')){
         if(hit){ hit.style.display='none'; hit.style.pointerEvents='none'; }
       }else{
         if(hit){
@@ -14820,6 +14828,7 @@ phoneAuth.onAuthStateChanged(user=>{
           else { hit.style.display=''; hit.style.pointerEvents='auto'; }
         }
       }
+      }catch(e){}
     }
     setInterval(updHit, 500);
     updHit();
@@ -14837,7 +14846,7 @@ phoneAuth.onAuthStateChanged(user=>{
       const navEl=document.getElementById('nav-bar');
       if(!navEl || navEl.classList.contains('hidden')) return;
       const auth=document.getElementById('screen-auth');
-      if(auth && phoneAuth.classList.contains('onb-mode') && phoneAuth.classList.contains('active')) return;
+      if(auth && auth.classList.contains('onb-mode') && auth.classList.contains('active')) return;
       const rect=navEl.getBoundingClientRect();
       if(e.clientY>=rect.top-8){
         const isNav=e.target.closest('#nav-bar');
@@ -14900,7 +14909,7 @@ phoneAuth.onAuthStateChanged(user=>{
   // Delegated clicks for onboarding
   document.addEventListener('click', function(e){
     const auth=document.getElementById('screen-auth');
-    if(!auth || !phoneAuth.classList.contains('active') || !phoneAuth.classList.contains('onb-mode')) return;
+    if(!auth || !auth.classList.contains('active') || !auth.classList.contains('onb-mode')) return;
 
     const themeBtn=e.target.closest('#onb-theme-toggle, .onb-theme-btn');
     if(themeBtn){
@@ -14921,9 +14930,7 @@ phoneAuth.onAuthStateChanged(user=>{
     const bottomBtn=e.target.closest('.onb-bottom .btn');
     if(bottomBtn){
       e.preventDefault(); e.stopPropagation();
-      const txt=(bottomBtn.textContent||'').toLowerCase();
-      if(txt.includes('войти')) window.showAuthMode('login');
-      else window.showAuthMode('register');
+      window.showAuthMode('phone');
       return;
     }
   }, true);
@@ -14941,13 +14948,7 @@ phoneAuth.onAuthStateChanged(user=>{
       e.preventDefault(); e.stopPropagation();
       const allBtns = document.querySelectorAll('.onb-bottom .btn');
       console.log('onb-bottom click', bottomBtn, allBtns.length);
-      if(allBtns.length >= 2){
-        if(bottomBtn === allBtns[0]){
-          window.showAuthMode('login');
-        } else {
-          window.showAuthMode('register');
-        }
-      }
+      window.showAuthMode('phone');
     };
     document.addEventListener('click', handler, true);
   })();
@@ -15976,10 +15977,13 @@ function openKanchikaiChat(){
 }
 (function(){
     function updateFab(){
-        const fab = document.getElementById('kanchik-fab');
-        if(!fab) return;
-        const isChats = (typeof currentSection!=='undefined' && currentSection==='chats') || (document.getElementById('screen-chats') && document.getElementById('screen-chats').classList.contains('active'));
-        fab.style.display = isChats ? 'flex' : 'none';
+        try{
+          const fab = document.getElementById('kanchik-fab');
+          if(!fab) return;
+          const chatsEl = document.getElementById('screen-chats');
+          const isChats = !!(chatsEl && chatsEl.classList.contains('active'));
+          fab.style.display = isChats ? 'flex' : 'none';
+        }catch(e){}
     }
     setInterval(updateFab, 500);
 })();
@@ -17092,11 +17096,9 @@ if ('serviceWorker' in navigator && typeof window.AndroidBridge==='undefined') {
   function fmtPhoneInput(input){
     if(!input) return;
     input.addEventListener("input", ()=>{
-      const pos = input.selectionStart;
-      const digits = input.value.replace(/\D/g,"");
-      if(!digits) { input.value=""; return; }
-      const f = (typeof formatPhoneInput==="function") ? formatPhoneInput(input.value) : input.value;
-      input.value = f;
+      // Только чистка мусора, без навязывания +7 и переформатирования.
+      const cleaned = (typeof formatPhoneInput==="function") ? formatPhoneInput(input.value) : input.value;
+      if(input.value !== cleaned) input.value = cleaned;
     });
   }
   ["user-phone","reg-phone","forgot-email"].forEach(id=>fmtPhoneInput(el(id)));
@@ -17105,7 +17107,7 @@ if ('serviceWorker' in navigator && typeof window.AndroidBridge==='undefined') {
   async function handleSendOtp(kind, btn){
     const phoneEl = el(kind==="login" ? "user-phone" : "reg-phone");
     const phone = (phoneEl && phoneEl.value) || "";
-    if(!window.isValidPhone || !window.isValidPhone(phone)){ toast("Неверный формат номера. Пример: +7 700 123-45-67"); return; }
+    if(!window.isValidPhone || !window.isValidPhone(phone)){ toast("Неверный формат номера. Введи номер с кодом страны."); return; }
     if(btn){ btn.disabled=true; }
     try{
       const normalized = window.normalizePhone(phone);
@@ -17169,7 +17171,7 @@ if ('serviceWorker' in navigator && typeof window.AndroidBridge==='undefined') {
     try{ await window.sendPhoneOtp(window.normalizePhone(phone)); window._otpPhone = window.normalizePhone(phone); toast("Код отправлен в SMS"); showAuthMode("login"); const lp = el("user-phone"); if(lp) lp.value = window._otpPhone; const w = el("login-otp-wrap"); if(w) w.classList.remove("hidden"); }
     catch(e){ toast(e.message); }
   };
-  window.resetPassword = function(){ showAuthMode("forgot"); };
+  window.resetPassword = function(){ showAuthMode("phone"); };
   window.handleSignOut = async function(){
     try{ await phoneAuth.signOut(); }catch(e){}
     try{ document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active")); }catch(e){}
@@ -17179,5 +17181,22 @@ if ('serviceWorker' in navigator && typeof window.AndroidBridge==='undefined') {
 })();
 </script>
 
+
+<script>
+// Independent splash failsafe: runs even if the main script throws early.
+setTimeout(function(){
+  try{
+    var s=document.getElementById('splash');
+    if(!s || s.style.display==='none') return;
+    console.warn('[splash] independent failsafe hide');
+    s.classList.add('out');
+    setTimeout(function(){ s.style.display='none'; s.style.pointerEvents='none'; }, 600);
+    if(!document.querySelector('.screen.active')){
+      var a=document.getElementById('screen-auth');
+      if(a) a.classList.add('active');
+    }
+  }catch(e){}
+}, 6000);
+</script>
 </body>
 </html>
