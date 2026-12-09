@@ -6747,9 +6747,9 @@ window.UNDER_CONFIG = {
       const allowFiles = !!options.allowFiles;
       const maxBytes = options.maxBytes || (allowFiles ? 25 * 1024 * 1024 : 10 * 1024 * 1024);
 
-      if (!isImageKitConfigured()) {
-        throw new Error('Настройте ImageKit и Supabase в config.js перед загрузкой медиа');
-      }
+      if (!isUnderBackendConfigured()) {
+  throw new Error('Настройте Supabase в config.js перед загрузкой медиа');
+}
 
       const token = await authAdapter.getAccessToken();
       if (!token) {
@@ -6791,61 +6791,36 @@ window.UNDER_CONFIG = {
         throw new Error('Разрешены только изображения и аудио');
       }
 
-      const fnName = (cfg.IMAGEKIT_AUTH_FUNCTION || 'imagekit-auth').replace(/[^a-zA-Z0-9_-]/g, '');
-      const authUrl = cfg.SUPABASE_URL.replace(/\/+$/, '') + '/functions/v1/' + fnName;
-      const authRes = await global.fetch(authUrl, {
+      // Загрузку выполняет серверная функция: путь и имя задаёт сервер
+      const uploadUrl = cfg.SUPABASE_URL.replace(/\/+$/, '') + '/functions/v1/imagekit-upload';
+      const fd = new global.FormData();
+      fd.append('file', blob, safeName);
+      fd.append('folder', folder);
+
+      const upRes = await global.fetch(uploadUrl, {
         method: 'POST',
         headers: {
           'Authorization': 'Bearer ' + token,
-          'apikey': cfg.SUPABASE_ANON_KEY,
-          'Content-Type': 'application/json'
+          'apikey': cfg.SUPABASE_ANON_KEY
         },
-        body: '{}'
-      });
-
-      if (!authRes.ok) {
-        let msg = 'Ошибка авторизации ImageKit (' + authRes.status + ')';
-        try {
-          const errJson = await authRes.json();
-          if (errJson && errJson.error) msg = errJson.error;
-        } catch (e) {}
-        throw new Error(msg);
-      }
-
-      const authData = await authRes.json();
-      if (!authData || !authData.token || !authData.signature || !authData.expire) {
-        throw new Error('Некорректный ответ подписи ImageKit');
-      }
-
-      const targetFolder = (authData.folderPrefix || '/under') + '/' + folder;
-      const fd = new global.FormData();
-      fd.append('file', blob, safeName);
-      fd.append('fileName', safeName);
-      fd.append('useUniqueFileName', 'true');
-      fd.append('folder', targetFolder);
-      fd.append('publicKey', authData.publicKey || cfg.IMAGEKIT_PUBLIC_KEY);
-      fd.append('token', authData.token);
-      fd.append('expire', String(authData.expire));
-      fd.append('signature', authData.signature);
-
-      const upRes = await global.fetch('https://upload.imagekit.io/api/v1/files/upload', {
-        method: 'POST',
         body: fd
       });
+
+      const upData = await upRes.json().catch(() => ({}));
       if (!upRes.ok) {
-        let msg = 'Ошибка загрузки (' + upRes.status + ')';
-        try {
-          const errJson = await upRes.json();
-          if (errJson && errJson.message) msg = errJson.message;
-        } catch (e) {}
-        throw new Error(msg);
+        throw new Error(upData.error || 'Ошибка загрузки (' + upRes.status + ')');
+      }
+      if (typeof upData.url !== 'string' || !/^https:\/\/ik\.imagekit\.io\//.test(upData.url)) {
+        throw new Error('Сервер вернул небезопасную ссылку');
       }
 
-      const upData = await upRes.json();
-      const expectedPrefix = (authData.urlEndpoint || cfg.IMAGEKIT_URL_ENDPOINT || 'https://ik.imagekit.io/').replace(/\/+$/, '') + '/';
-      if (!upData || typeof upData.url !== 'string' || (!upData.url.startsWith(expectedPrefix) && !upData.url.startsWith('https://ik.imagekit.io/'))) {
-        throw new Error('ImageKit не вернул безопасную HTTPS-ссылку');
-      }
+      return {
+        url: upData.url,
+        fileId: upData.fileId || '',
+        name: safeName,
+        size: blob.size,
+        mime: mime
+      };
 
       return {
         url: upData.url,
