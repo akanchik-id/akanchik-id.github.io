@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>security test</title>
+<style>
+  body{font-family:system-ui,sans-serif;padding:12px;max-width:700px;margin:auto}
+  input,button{font-size:16px;padding:10px;margin:4px 0;width:100%;box-sizing:border-box}
+  button{background:#333;color:#fff;border:0;border-radius:6px}
+  h4{margin:14px 0 4px}
+  pre{background:#111;color:#0f0;padding:10px;white-space:pre-wrap;word-break:break-all;font-size:12px;min-height:220px}
+</style>
+</head>
+<body>
+<h3>Тесты безопасности</h3>
+
+<h4>1. Вход</h4>
+<input id="email" type="email" placeholder="email">
+<button id="send">Отправить код</button>
+<input id="code" placeholder="код из письма">
+<button id="verify">Войти</button>
+<button id="logout">Выйти</button>
+<button id="whoami">Кто я (uid)</button>
+
+<h4>2. Загрузка</h4>
+<input type="file" id="file" accept="image/*">
+<button id="upl-basic">Тесты загрузки (без файла и с файлом)</button>
+<button id="upl-burst">Тест лимита (31 запрос)</button>
+
+<h4>3. Данные</h4>
+<input id="uidB" placeholder="uid аккаунта B (вставьте сюда)">
+<button id="t-private">Тест: чужие user_private</button>
+<button id="t-profile">Тест: изменить чужой профиль (users)</button>
+<button id="t-db">Тест: запись в чужой профиль через db.ref</button>
+<button id="t-chats">Тест: чужие user_chats</button>
+
+<pre id="log"></pre>
+
+<script type="module">
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/+esm';
+
+const URL_ = 'https://uthnvvatehygljjfacto.supabase.co';
+const KEY  = 'sb_publishable_HYgeNT9gJW2pqRfTjdYdRQ_QF0qeXzK';
+const FN   = URL_ + '/functions/v1/imagekit-upload';
+
+const sb = createClient(URL_, KEY, {
+  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
+});
+
+const $ = id => document.getElementById(id);
+const log = (...a) => { $('log').textContent += a.join(' ') + '\n'; };
+const clear = () => { $('log').textContent = ''; };
+window.addEventListener('error', e => log('JS-ошибка: ' + e.message));
+window.addEventListener('unhandledrejection', e => log('Promise-ошибка: ' + (e.reason?.message || e.reason)));
+
+async function me() {
+  const { data: { user } } = await sb.auth.getUser();
+  return user;
+}
+
+async function callUpload(fields, { noAuth = false } = {}) {
+  const { data: { session } } = await sb.auth.getSession();
+  const headers = { apikey: KEY };
+  if (!noAuth && session) headers.Authorization = 'Bearer ' + session.access_token;
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) fd.append(k, v);
+  const r = await fetch(FN, { method: 'POST', headers, body: fd });
+  return { status: r.status, body: await r.text() };
+}
+
+function expectStatus(name, res, want) {
+  const ok = res.status === want;
+  log((ok ? 'OK   ' : 'FAIL ') + name + ' -> ' + res.status + ' (ждали ' + want + ')');
+  log('     ' + res.body.slice(0, 200));
+}
+
+function verdict(name, bad, detail) {
+  log((bad ? 'ПРОБИТО ' : 'OK      ') + name + (detail ? ' — ' + detail : ''));
+}
+
+// ---- вход ----
+$('send').onclick = async () => {
+  const { error } = await sb.auth.signInWithOtp({ email: $('email').value.trim() });
+  log(error ? 'Ошибка: ' + error.message : 'Код отправлен на почту');
+};
+$('verify').onclick = async () => {
+  const { data, error } = await sb.auth.verifyOtp({
+    email: $('email').value.trim(), token: $('code').value.trim(), type: 'email'
+  });
+  log(error ? 'Ошибка: ' + error.message : 'Вошли, uid: ' + data.user.id);
+};
+$('logout').onclick = async () => { await sb.auth.signOut(); log('Вышли'); };
+$('whoami').onclick = async () => {
+  const u = await me();
+  log(u ? 'uid: ' + u.id : 'Не вошли');
+};
+
+// ---- загрузка ----
+$('upl-basic').onclick = async () => {
+  clear();
+  log('--- загрузка ---');
+  const u = await me();
+  if (!u) return log('Сначала войдите');
+
+  const fake = new File(['hello, not an image'], 'fake.jpg', { type: 'image/jpeg' });
+  expectStatus('без токена', await callUpload({ folder: 'avatars', file: fake }, { noAuth: true }), 401);
+  expectStatus('плохая папка', await callUpload({ folder: '../x', file: fake }), 400);
+  expectStatus('подделка под jpg', await callUpload({ folder: 'avatars', file: fake }), 415);
+
+  const img = $('file').files[0];
+  if (!img) return log('Выберите картинку и повторите, чтобы проверить загрузку');
+  const real = await callUpload({ folder: 'avatars', file: img });
+  expectStatus('настоящая картинка', real, 200);
+  let fp = ''; try { fp = JSON.parse(real.body).filePath || ''; } catch {}
+  const want = '/under/users/' + u.id + '/avatars/';
+  verdict('путь в своей папке', !fp.startsWith(want), fp || 'путь не получен');
+};
+
+$('upl-burst').onclick = async () => {
+  clear();
+  log('--- лимит ---');
+  const u = await me();
+  if (!u) return log('Сначала войдите');
+  const fake = new File(['x'], 'fake.jpg', { type: 'image/jpeg' });
+  const codes = [];
+  for (let i = 0; i < 31; i++) codes.push((await callUpload({ folder: 'avatars', file: fake })).status);
+  log('статусы: ' + codes.join(' '));
+  verdict('лимит сработал (429)', !codes.includes(429), 'если нет, лимит не работает');
+};
+
+// ---- данные ----
+$('t-private').onclick = async () => {
+  clear();
+  log('--- чужие user_private ---');
+  const u = await me();
+  if (!u) return log('Сначала войдите');
+  const r = await sb.from('user_private').select('*').limit(50);
+  if (r.error) return verdict('чтение user_private', false, 'ошибка (хорошо): ' + r.error.message);
+  const rows = r.data || [];
+  const foreign = rows.filter(x => (x.uid || x.user_id || x.id) !== u.id);
+  verdict('чужие строки user_private', foreign.length > 0,
+    `всего строк ${rows.length}, чужих ${foreign.length}`);
+};
+
+$('t-profile').onclick = async () => {
+  clear();
+  log('--- изменение чужого профиля ---');
+  const u = await me();
+  const uidB = $('uidB').value.trim();
+  if (!u) return log('Сначала войдите');
+  if (!uidB) return log('Вставьте uid аккаунта B');
+  const r = await sb.from('users').update({ status: 'TEST_HACK' }).eq('uid', uidB).select();
+  if (r.error) return verdict('update чужого профиля', false, 'ошибка (хорошо): ' + r.error.message);
+  verdict('update чужого профиля', (r.data || []).length > 0,
+    `изменено строк: ${(r.data || []).length}`);
+};
+
+$('t-db').onclick = async () => {
+  clear();
+  log('--- запись через db.ref (как в приложении) ---');
+  log('Этот тест доступен только если страница получила db; здесь он выполняет прямой вызов under_write');
+  const u = await me();
+  const uidB = $('uidB').value.trim();
+  if (!u) return log('Сначала войдите');
+  if (!uidB) return log('Вставьте uid аккаунта B');
+  // Прямой вызов RPC с той же структурой, что использует приложение
+  const ops = [{ op: 'update', path: 'Users/' + uidB, value: { statusTest: 'TEST_HACK' } }];
+  const r = await sb.rpc('under_write', { p_ops: ops });
+  if (r.error) return verdict('under_write в чужой профиль', false, 'ошибка (хорошо): ' + r.error.message);
+  verdict('under_write в чужой профиль', true, 'ответ: ' + JSON.stringify(r.data).slice(0, 200));
+};
+
+$('t-chats').onclick = async () => {
+  clear();
+  log('--- чужие user_chats ---');
+  const u = await me();
+  if (!u) return log('Сначала войдите');
+  const r = await sb.from('user_chats').select('*').limit(50);
+  if (r.error) return verdict('чтение user_chats', false, 'ошибка (хорошо): ' + r.error.message);
+  const rows = r.data || [];
+  const foreign = rows.filter(x => (x.uid || x.user_id) !== u.id);
+  verdict('чужие строки user_chats', foreign.length > 0,
+    `всего строк ${rows.length}, чужих ${foreign.length}`);
+};
+</script>
+</body>
+</html>
