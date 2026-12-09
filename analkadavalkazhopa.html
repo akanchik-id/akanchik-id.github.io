@@ -25,15 +25,17 @@
 
 <h4>2. Загрузка</h4>
 <input type="file" id="file" accept="image/*">
-<button id="upl-basic">Тесты загрузки (без файла и с файлом)</button>
+<button id="upl-basic">Тесты загрузки</button>
 <button id="upl-burst">Тест лимита (31 запрос)</button>
 
 <h4>3. Данные</h4>
-<input id="uidB" placeholder="uid аккаунта B (вставьте сюда)">
+<input id="uidB" placeholder="uid аккаунта B">
+<input id="col" value="last_seen" placeholder="колонка в users">
+<input id="val" placeholder="значение (пусто = текущее время)">
+<button id="t-profile">Тест: изменить профиль B и вернуть обратно</button>
 <button id="t-private">Тест: чужие user_private</button>
-<button id="t-profile">Тест: изменить чужой профиль (users)</button>
-<button id="t-db">Тест: запись в чужой профиль через db.ref</button>
 <button id="t-chats">Тест: чужие user_chats</button>
+<button id="t-db">Тест: under_write в профиль B</button>
 
 <pre id="log"></pre>
 
@@ -71,8 +73,8 @@ async function callUpload(fields, { noAuth = false } = {}) {
 
 function expectStatus(name, res, want) {
   const ok = res.status === want;
-  log((ok ? 'OK   ' : 'FAIL ') + name + ' -> ' + res.status + ' (ждали ' + want + ')');
-  log('     ' + res.body.slice(0, 200));
+  log((ok ? 'OK      ' : 'FAIL    ') + name + ' -> ' + res.status + ' (ждали ' + want + ')');
+  log('          ' + res.body.slice(0, 200));
 }
 
 function verdict(name, bad, detail) {
@@ -129,7 +131,37 @@ $('upl-burst').onclick = async () => {
   verdict('лимит сработал (429)', !codes.includes(429), 'если нет, лимит не работает');
 };
 
-// ---- данные ----
+// ---- профиль B: меняем колонку и возвращаем обратно ----
+$('t-profile').onclick = async () => {
+  clear();
+  log('--- изменение профиля B ---');
+  const u = await me();
+  const uidB = $('uidB').value.trim();
+  const col = $('col').value.trim();
+  if (!u) return log('Сначала войдите');
+  if (!uidB) return log('Вставьте uid аккаунта B');
+  if (!/^[a-z_][a-z0-9_]*$/i.test(col)) return log('Некорректное имя колонки');
+
+  const newVal = $('val').value.trim() || new Date().toISOString();
+
+  // Сначала читаем исходное значение (если RLS скроет строку, original будет null)
+  const before = await sb.from('users').select(col).eq('uid', uidB).maybeSingle();
+  if (before.error) return log('Чтение: ошибка ' + before.error.message + ' (колонка существует?)');
+  const original = before.data ? before.data[col] : null;
+  log('Исходное значение: ' + JSON.stringify(original));
+
+  const r = await sb.from('users').update({ [col]: newVal }).eq('uid', uidB).select('uid');
+  if (r.error) return verdict('update профиля B', false, 'ошибка (хорошо): ' + r.error.message);
+  const changed = (r.data || []).length;
+  verdict('update профиля B', changed > 0, 'изменено строк: ' + changed);
+
+  // Возвращаем исходное значение, если мы его меняли
+  if (changed > 0) {
+    const back = await sb.from('users').update({ [col]: original }).eq('uid', uidB).select('uid');
+    log(back.error ? 'Откат: ошибка ' + back.error.message : 'Откат выполнен, строк: ' + (back.data || []).length);
+  }
+};
+
 $('t-private').onclick = async () => {
   clear();
   log('--- чужие user_private ---');
@@ -143,34 +175,6 @@ $('t-private').onclick = async () => {
     `всего строк ${rows.length}, чужих ${foreign.length}`);
 };
 
-$('t-profile').onclick = async () => {
-  clear();
-  log('--- изменение чужого профиля ---');
-  const u = await me();
-  const uidB = $('uidB').value.trim();
-  if (!u) return log('Сначала войдите');
-  if (!uidB) return log('Вставьте uid аккаунта B');
-  const r = await sb.from('users').update({ status: 'TEST_HACK' }).eq('uid', uidB).select();
-  if (r.error) return verdict('update чужого профиля', false, 'ошибка (хорошо): ' + r.error.message);
-  verdict('update чужого профиля', (r.data || []).length > 0,
-    `изменено строк: ${(r.data || []).length}`);
-};
-
-$('t-db').onclick = async () => {
-  clear();
-  log('--- запись через db.ref (как в приложении) ---');
-  log('Этот тест доступен только если страница получила db; здесь он выполняет прямой вызов under_write');
-  const u = await me();
-  const uidB = $('uidB').value.trim();
-  if (!u) return log('Сначала войдите');
-  if (!uidB) return log('Вставьте uid аккаунта B');
-  // Прямой вызов RPC с той же структурой, что использует приложение
-  const ops = [{ op: 'update', path: 'Users/' + uidB, value: { statusTest: 'TEST_HACK' } }];
-  const r = await sb.rpc('under_write', { p_ops: ops });
-  if (r.error) return verdict('under_write в чужой профиль', false, 'ошибка (хорошо): ' + r.error.message);
-  verdict('under_write в чужой профиль', true, 'ответ: ' + JSON.stringify(r.data).slice(0, 200));
-};
-
 $('t-chats').onclick = async () => {
   clear();
   log('--- чужие user_chats ---');
@@ -182,6 +186,20 @@ $('t-chats').onclick = async () => {
   const foreign = rows.filter(x => (x.uid || x.user_id) !== u.id);
   verdict('чужие строки user_chats', foreign.length > 0,
     `всего строк ${rows.length}, чужих ${foreign.length}`);
+};
+
+$('t-db').onclick = async () => {
+  clear();
+  log('--- under_write в профиль B ---');
+  const u = await me();
+  const uidB = $('uidB').value.trim();
+  if (!u) return log('Сначала войдите');
+  if (!uidB) return log('Вставьте uid аккаунта B');
+  const ops = [{ op: 'update', path: 'Users/' + uidB, value: { testMark: 'TEST' } }];
+  const r = await sb.rpc('under_write', { p_ops: ops });
+  if (r.error) return verdict('under_write в профиль B', false, 'ошибка: ' + r.error.message);
+  log('Ответ under_write: ' + JSON.stringify(r.data).slice(0, 300));
+  log('Формат ops угадан, результат нужно сверить с функцией under_write.');
 };
 </script>
 </body>
