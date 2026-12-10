@@ -10395,7 +10395,7 @@ function checkEmptyChatGreeting(msgs){
     div.appendChild(rb);
 }
       if(m.type==='photo' || m.type==='video'){ div.appendChild(buildMediaBubble(m)); }
-        else if(m.type==='sticker'){const si=document.createElement('img');si.className='msg-sticker';si.src=safeImageUrl(m.sticker,'');si.loading='lazy';si.onerror=()=>si.style.display='none';div.appendChild(si);div.style.background='transparent';div.style.border='none';div.style.padding='0';}
+        else if(m.type==='sticker' || m.mediaType==='sticker'){const si=document.createElement('img');si.className='msg-sticker';si.src=safeImageUrl(m.sticker,'');si.loading='lazy';si.onerror=()=>si.style.display='none';div.appendChild(si);div.style.background='transparent';div.style.border='none';div.style.padding='0';}
         else if(m.type==='post'){const pc=buildInlinePostCard(m.postData||{},m.postId);div.appendChild(pc);div.style.padding='0';div.style.background='transparent';div.style.border='none';}
         else if(m.type==='voice'){
             const dur=m.duration?fmtDuration(m.duration):'';
@@ -13850,6 +13850,35 @@ function openSharePost(postId, authorUid){
         const url=`${KLIPY_API}/${KLIPY_API_KEY}/stickers/search?q=${encodeURIComponent(q)}&per_page=${limit||24}&page=1&locale=${klipyLocale()}&content_filter=medium`;
         return klipyFetch(url).then(items=>{ klipyCacheSet(key, items); return items; });
     }
+    function klipySearchGifs(query, limit){
+        const q=(query||'').trim();
+        const key='g:'+q.toLowerCase()+'|'+(limit||24);
+        if(KLIPY_CACHE.has(key)) return Promise.resolve(KLIPY_CACHE.get(key));
+        if(!KLIPY_API_KEY) return Promise.reject(klipyKeyErr('missing'));
+        const url=`${KLIPY_API}/${KLIPY_API_KEY}/gifs/search?q=${encodeURIComponent(q)}&per_page=${limit||24}&page=1&locale=${klipyLocale()}&content_filter=medium`;
+        return klipyFetch(url).then(items=>{ klipyCacheSet(key, items); return items; });
+    }
+    function klipyTrendingGifs(limit){
+        const key='gt|'+(limit||24);
+        if(KLIPY_CACHE.has(key)) return Promise.resolve(KLIPY_CACHE.get(key));
+        if(!KLIPY_API_KEY) return Promise.reject(klipyKeyErr('missing'));
+        const url=`${KLIPY_API}/${KLIPY_API_KEY}/gifs/trending?per_page=${limit||24}&page=1&locale=${klipyLocale()}&content_filter=medium`;
+        return klipyFetch(url).then(items=>{ klipyCacheSet(key, items); return items; });
+    }
+    // Смешанный поиск: стикеры + гифки в одной сетке.
+    // Всё, что тут находится, отправляется как стикер — отдельной панели гифок больше нет.
+    function klipySearchMixed(query, limit){
+        const total=limit||24;
+        const sN=Math.ceil(total*2/3), gN=Math.floor(total/3);
+        return Promise.all([klipySearchStickers(query, sN), klipySearchGifs(query, gN)])
+            .then(([s, g])=>s.concat(g));
+    }
+    function klipyTrendingMixed(limit){
+        const total=limit||24;
+        const sN=Math.ceil(total*2/3), gN=Math.floor(total/3);
+        return Promise.all([klipyTrendingStickers(sN), klipyTrendingGifs(gN)])
+            .then(([s, g])=>s.concat(g));
+    }
     function klipyTrendingStickers(limit){
         const key='t|'+(limit||24);
         if(KLIPY_CACHE.has(key)) return Promise.resolve(KLIPY_CACHE.get(key));
@@ -13944,7 +13973,7 @@ function openSharePost(postId, authorUid){
         if(grid.children.length) return; // уже есть контент (поиск или прошлые рекомендации)
         if(label) label.innerText=stickerT('recommendations');
         if(status) status.innerText=stickerT('loading');
-        klipyTrendingStickers(24).then(items=>{
+        klipyTrendingMixed(24).then(items=>{
             if(status) status.innerText='';
             renderStickerGrid(grid, items);
             if(!items.length && status) status.innerText=stickerT('empty');
@@ -13969,7 +13998,7 @@ function openSharePost(postId, authorUid){
         stickerSearchTimer=setTimeout(()=>{
             const seq=++stickerSearchSeq;
             if(status) status.innerText=stickerT('loading');
-            klipySearchStickers(q, 24).then(items=>{
+            klipySearchMixed(q, 24).then(items=>{
                 if(seq!==stickerSearchSeq) return;
                 if(status) status.innerText='';
                 renderStickerGrid(grid, items);
@@ -14010,7 +14039,7 @@ function openSharePost(postId, authorUid){
         if(q===stickerSuggestLastQuery && !row.classList.contains('hidden')) return;
         stickerSuggestTimer=setTimeout(()=>{
             const seq=++stickerSuggestSeq;
-            klipySearchStickers(q, 8).then(items=>{
+            klipySearchMixed(q, 8).then(items=>{
                 if(seq!==stickerSuggestSeq) return;
                 if(stickerSuggestQuery()!==q) return; // текст уже изменился
                 if(!items.length){ hideStickerSuggestions(); return; }
@@ -14044,6 +14073,19 @@ function openSharePost(postId, authorUid){
         const empty=document.getElementById('sticker-recent-empty');
         if(empty) empty.innerText=stickerT('recentEmpty');
         renderRecentStickers();
+        // Фокус на полях поиска стикеров: лочим скролл страницы и возвращаем её наверх —
+        // то же, что уже делается для основного поля ввода, иначе браузер своим
+        // scroll-into-view уносит экран при открытой клавиатуре.
+        ['sticker-search-input','comment-sticker-search'].forEach(id=>{
+            const el=document.getElementById(id);
+            if(!el || el.dataset.scrollWired) return;
+            el.dataset.scrollWired='1';
+            el.addEventListener('focus', ()=>{
+                document.body.style.overflow='hidden';
+                setTimeout(()=>{ window.scrollTo(0,0); }, 60);
+            });
+            el.addEventListener('blur', ()=>{ document.body.style.overflow=''; });
+        });
     }
     function toggleStickerPanel(){
         hideChatKeyboard();
@@ -14078,7 +14120,7 @@ function openSharePost(postId, authorUid){
             hideStickerSuggestions();
             rememberSticker(st);
             const time=Date.now();
-            const msg={ uid:currentUser.uid, text:'', time, sticker:st.full, mediaType:'sticker' };
+            const msg={ uid:currentUser.uid, text:'', time, sticker:st.full, type:'sticker', mediaType:'sticker' };
             db.ref(`Chats/${activeChatId}/messages`).push(msg).then(ref=>{
                 db.ref(`Chats/${activeChatId}`).update({ lastMessage:'Sticker', lastMessageTime:time, lastMessageUid:currentUser.uid });
                 db.ref(`UserChats/${currentUser.uid}/${activeChatId}`).update({ lastText:'Sticker', lastMessageTime:time, unread:0 });
@@ -14346,7 +14388,10 @@ function attachChatLongPress(row, c){
           chatFs.style.height = vpH + 'px';
           chatFs.style.maxHeight = vpH + 'px';
           // keep header at top of viewport
-          if(chatHd){
+          // Пока открыта панель стикеров — шапку не двигаем за offsetTop:
+          // при фокусе поля поиска браузер скроллит visualViewport, и шапка
+          // улетает вниз (а второй обработчик добавляет ещё и transform).
+          if(chatHd && !document.getElementById('sticker-panel')?.classList.contains('open')){
             chatHd.style.top = offsetTop + 'px';
           }
           // scroll to bottom
@@ -14433,7 +14478,8 @@ function attachChatLongPress(row, c){
         // Keep app and chatFs at viewport height to prevent lift
         setAppHeight(vpHeight);
         
-        if(chatHd){
+        // Пока открыта панель стикеров — шапку не двигаем за offsetTop (см. updateKeyboard).
+        if(chatHd && !document.getElementById('sticker-panel')?.classList.contains('open')){
           // Keep header at viewport offset top
           chatHd.style.transform = 'translateY(' + offsetTop + 'px)';
         }
@@ -14476,7 +14522,11 @@ function attachChatLongPress(row, c){
 
       // Prevent window scroll when keyboard open
       window.addEventListener('scroll', (e)=>{
-        if(document.activeElement === chatInput){
+        // Пока фокус на любом поле ввода чата (основное или поиск стикеров) —
+        // окно не должно никуда уезжать: браузер сам пытается проскроллить
+        // его к фокусированному полю.
+        const ae=document.activeElement;
+        if(ae===chatInput || ae===document.getElementById('sticker-search-input') || ae===document.getElementById('comment-sticker-search')){
           window.scrollTo(0,0);
         }
       }, {passive:false});
@@ -17698,83 +17748,6 @@ window.setPreviewTool = function(tool){
     if(_origSetPreviewTool) _origSetPreviewTool(tool);
 };
 
-
-// --- GIF LOGIC ---
-
-window.toggleGifPanel = function() {
-    const p = document.getElementById('gif-panel');
-    if(!p) return;
-    if(p.classList.contains('open')) {
-        p.classList.remove('open');
-    } else {
-        p.classList.add('open');
-        if(document.getElementById('sticker-panel')) document.getElementById('sticker-panel').classList.remove('open');
-        searchGifs('hello'); // default trending search
-    }
-};
-
-let gifSearchTimeout = null;
-window.searchGifs = function(query) {
-    if(!query) query = 'hello';
-    clearTimeout(gifSearchTimeout);
-    gifSearchTimeout = setTimeout(async () => {
-        const grid = document.getElementById('gif-grid');
-        if(!KLIPY_API_KEY){ grid.innerHTML = '<div style="color:var(--text3);font-size:10px;">Нужен ключ Klipy — вставьте его в KLIPY_API_KEY (partner.klipy.com)</div>'; return; }
-        grid.innerHTML = '<div style="color:var(--text3);font-size:10px;">Loading...</div>';
-        try {
-            // пустой запрос (первое открытие) — тренды, иначе поиск
-            const url = query === 'hello'
-                ? `${KLIPY_API}/${KLIPY_API_KEY}/gifs/trending?per_page=15&page=1&locale=${klipyLocale()}&content_filter=medium`
-                : `${KLIPY_API}/${KLIPY_API_KEY}/gifs/search?q=${encodeURIComponent(query)}&per_page=15&page=1&locale=${klipyLocale()}&content_filter=medium`;
-            const res = await fetch(url);
-            if(res.status===401||res.status===403) throw Object.assign(new Error('key'), {klipyKeyInvalid:true});
-            if(res.status===429) throw Object.assign(new Error('limit'), {klipyRateLimit:true});
-            if(!res.ok) throw new Error('Klipy '+res.status);
-            const json = await res.json();
-            const inner = json && json.data;
-            const results = Array.isArray(inner && inner.data) ? inner.data : (Array.isArray(inner) ? inner : []);
-            if(results.length) {
-                grid.innerHTML = '';
-                results.forEach(g => {
-                    const file = g.file || {};
-                    const sm = file.sm || {}, md = file.md || {}, hd = file.hd || {};
-                    const thumb = (sm.gif && sm.gif.url) || (md.gif && md.gif.url) || (sm.webp && sm.webp.url);
-                    if(!thumb) return;
-                    // гифки шлём в среднем размере (md), а не hd — hd может весить десятки МБ
-                    const full = (md.gif && md.gif.url) || (hd.gif && hd.gif.url) || (sm.gif && sm.gif.url) || thumb;
-                    const safeUrl = safeImageUrl(thumb, '');
-                    if(!safeUrl) return;
-                    const item = document.createElement('div');
-                    item.className = 'sticker-item';
-                    item.style.height = 'auto';
-                    item.addEventListener('click', () => sendGif(safeImageUrl(full, '')));
-                    const img = document.createElement('img');
-                    img.src = safeUrl;
-                    img.style.cssText = 'width:100%;object-fit:cover;border-radius:6px';
-                    item.appendChild(img);
-                    grid.appendChild(item);
-                });
-            } else {
-                grid.innerHTML = '<div style="color:var(--text3);font-size:10px;">No GIFs found</div>';
-            }
-        } catch(e) {
-            const msg = e.klipyKeyInvalid ? 'Ключ Klipy недействителен' : (e.klipyRateLimit ? 'Klipy: превышен лимит запросов' : 'Error');
-            grid.innerHTML = '<div style="color:var(--danger);font-size:10px;">'+msg+'</div>';
-        }
-    }, 500);
-};
-
-window.sendGif = function(url) {
-    if(!activeChatId || !currentUser) return;
-    if(!canWriteInChat()){
-        alert(L('only_admins_write') || (currentLang==='ru'?'У вас нет прав отправлять медиа в этом чате':'You cannot send media here'));
-        return;
-    }
-    const safeUrl = safeImageUrl(url, '');
-    if(!safeUrl) return;
-    toggleGifPanel();
-    sendMediaMessage('photo', safeUrl);
-};
 
 </script>
 
