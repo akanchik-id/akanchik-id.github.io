@@ -7030,12 +7030,17 @@ window.UNDER_CONFIG = {
   }
 
   async function executeOps(ops) {
-    if (!supabaseClient) throw new Error('Supabase не настроен в config.js');
-    const cleanOps = await sanitizeOpsMedia(ops);
-    const { data, error } = await supabaseClient.rpc('under_write', { p_ops: cleanOps });
-    if (error) throw new Error(error.message || 'Ошибка записи в базу данных');
-    return data;
+  if (!supabaseClient) throw new Error('Supabase не настроен в config.js');
+  const cleanOps = await sanitizeOpsMedia(ops);
+  const { data, error } = await supabaseClient.rpc('under_write', { p_ops: cleanOps });
+  if (error) throw new Error(error.message || 'Ошибка записи в базу данных');
+
+  if (data && data.ok === false) {
+    const extra = data.until ? ' до ' + new Date(data.until).toLocaleString('ru-RU') : '';
+    throw new Error((data.message || 'Запись отклонена') + extra);
   }
+  return data;
+}
 
   const activeSubs = new Map();
 
